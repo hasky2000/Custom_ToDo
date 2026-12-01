@@ -11,3 +11,12 @@ function taskColorPalette(): array
     }
     return $palette;
 }
+
+function normalizeTaskColor(mixed $color): ?string
+{
+    if ($color === null) return null;
+    if (!is_string($color) || !in_array(strtoupper($color), array_column(taskColorPalette(), 'value'), true)) {
+        throw new InvalidArgumentException('色は16色のパレットから選択してください。');
+    }
+    return strtoupper($color);
+}

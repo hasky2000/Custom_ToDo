@@ -17,6 +17,7 @@ test('小さい色ボタンから16色のパレットを開閉できる', async 
     assert.equal(actions.children[0].textContent, '編集');
     assert.equal(actions.children[1].textContent, '削除');
     assert.equal(actions.children[2], trigger.closest('.task-color-section'));
+    assert.equal(itemLabel(screen, 1), '色の変更');
     assert.equal(options.hidden, true);
     assert.equal(screen.item(1).querySelectorAll('.task-color-swatch').length, 16);
     await trigger.fire('click');
@@ -24,6 +25,56 @@ test('小さい色ボタンから16色のパレットを開閉できる', async 
     assert.equal(trigger['aria-expanded'], 'true');
     await trigger.fire('click');
     assert.equal(options.hidden, true);
+});
+
+function itemLabel(screen, id) {
+    return screen.item(id).querySelector('.task-color-label').textContent;
+}
+
+test('作成画面で選んだ色は追加時に保存し、次の新規TODOには持ち越さない', async () => {
+    const screen = await createScreen();
+    await screen.element('#open-task-form').fire('click');
+    const controls = screen.element('#task-color-controls');
+    assert.equal(controls.querySelectorAll('.task-color-swatch').length, 16);
+    await controls.querySelector('.task-color-trigger').fire('click');
+    await controls.querySelector('[data-color="#FECACA"]').fire('click');
+    assert.equal(screen.element('#task-color').value, '#FECACA');
+    assert.equal(screen.requests.length, 1);
+    const form = screen.element('#task-form');
+    form.elements.namedItem('title').value = '色付きのTODO';
+    form.elements.namedItem('task_type').value = 'unscheduled';
+    await form.fire('submit');
+    const create = screen.requests.find(request => request.url === '/api/add_task.php');
+    assert.equal(JSON.parse(create.body).background_color, '#FECACA');
+    assert.equal(screen.item(4).querySelector('details').style['--task-line-color'], '#FECACA');
+    assert.equal(screen.element('#task-color').value, '');
+    await screen.element('#open-task-form').fire('click');
+    assert.equal(screen.run('taskFormPayload(taskForm).background_color'), null);
+});
+
+test('編集画面で保存済みの色を選択でき、キャンセル時は変更しない', async () => {
+    const screen = await createScreen();
+    await colorButton(screen, 1, '#BFDBFE').fire('click');
+    screen.run('openEditDialog(tasks.find(task => task.id === 1))');
+    assert.equal(screen.element('#edit-task-color').value, '#BFDBFE');
+    const controls = screen.element('#edit-task-color-controls');
+    const requestCount = screen.requests.length;
+    assert.equal(controls.querySelectorAll('.task-color-swatch').length, 16);
+    assert.equal(controls.querySelector('.task-color-trigger').className, screen.item(1).querySelector('.task-color-trigger').className);
+    await controls.querySelector('.task-color-trigger').fire('click');
+    assert.equal(controls.querySelector('.task-color-options').hidden, false);
+    await controls.querySelector('[data-color="#FECACA"]').fire('click');
+    assert.equal(screen.run('taskFormPayload(editTaskForm).background_color'), '#FECACA');
+    assert.equal(controls.querySelector('.task-color-options').hidden, true);
+    assert.equal(controls.querySelector('.task-color-trigger').style.backgroundColor, '#FECACA');
+    await controls.querySelector('.task-color-reset').fire('click');
+    assert.equal(screen.run('taskFormPayload(editTaskForm).background_color'), null);
+    assert.equal(screen.requests.length, requestCount);
+    await screen.element('#close-edit-task-form').fire('click');
+    assert.equal(screen.item(1).querySelector('details').style['--task-line-color'], '#BFDBFE');
+    screen.run('openEditDialog(tasks.find(task => task.id === 1))');
+    assert.equal(screen.element('#edit-task-color').value, '#BFDBFE');
+    assert.equal(controls.querySelector('.task-color-options').hidden, true);
 });
 
 test('選んだタスクの左端にライン色を保存し、背景・文字・未保存の進捗を保つ', async () => {

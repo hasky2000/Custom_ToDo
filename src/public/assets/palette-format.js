@@ -2,7 +2,7 @@
 const paletteFormat = {
     // 本文は複数の背景上で使われる。ボタンの文字色は各ボタン背景と比較する。
     textBackgrounds: {
-        text: ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active'],
+        text: ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active', 'calendar', 'calendar_weekdays', 'calendar_holiday'],
         primary_text: ['primary'],
         secondary_text: ['secondary'],
     },
@@ -15,8 +15,16 @@ const paletteFormat = {
         return distance;
     },
 
-    assertReadableColors(colors, defaults) {
+    completeColors(colors, defaults) {
         const completeColors = { ...defaults, ...colors };
+        for (const [key, fallback] of Object.entries({ calendar: 'card', calendar_weekdays: 'secondary', calendar_holiday: 'secondary' })) {
+            if (!Object.hasOwn(colors, key) && Object.hasOwn(colors, fallback)) completeColors[key] = colors[fallback];
+        }
+        return completeColors;
+    },
+
+    assertReadableColors(colors, defaults) {
+        const completeColors = this.completeColors(colors, defaults);
         for (const [textKey, backgrounds] of Object.entries(this.textBackgrounds)) {
             if (backgrounds.some(key => this.colorDistance(completeColors[textKey], completeColors[key]) < 10)) {
                 throw new Error('文字色と背景色が近すぎます。RGB各値の差の絶対値の合計を10以上にしてください。');
@@ -35,15 +43,20 @@ const paletteFormat = {
             }
             normalized[key] = value.toUpperCase();
         }
-        if (requireAll && Object.keys(normalized).length !== Object.keys(defaults).length) {
-            throw new Error('配色の項目が不足しています。共有文字列をすべて貼り付けてください。');
+        if (requireAll) {
+            const missing = Object.keys(defaults).filter(key => !Object.hasOwn(normalized, key));
+            if (missing.some(key => !['calendar', 'calendar_weekdays', 'calendar_holiday'].includes(key))) {
+                throw new Error('配色の項目が不足しています。共有文字列をすべて貼り付けてください。');
+            }
+            const complete = this.completeColors(normalized, defaults);
+            for (const key of missing) normalized[key] = complete[key];
         }
         this.assertReadableColors(normalized, defaults);
         return normalized;
     },
 
     export(colors, defaults) {
-        const completeColors = { ...defaults, ...this.normalizeColors(colors, defaults) };
+        const completeColors = this.completeColors(this.normalizeColors(colors, defaults), defaults);
         return JSON.stringify({ format: 'custom-todo-palette', version: 1, colors: completeColors }, null, 2);
     },
 

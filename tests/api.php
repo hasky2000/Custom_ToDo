@@ -444,6 +444,13 @@ try {
     $anonymousCookie = '';
     requestApi('set_task_color', 'PATCH', ['id' => $a, 'background_color' => null], $anonymousCookie, 401);
     requestApi('set_task_color', 'GET', null, $anonymousCookie, 405);
+    $createdWithColor = requestApi('add_task', 'POST', ['title' => '作成時の色指定', 'background_color' => '#fecaca'], $cookie, 201)['data'];
+    verify($createdWithColor['background_color'] === '#FECACA', '作成時に色を指定し大文字化して保存できる');
+    $beforeInvalidColors = activeIds($cookie);
+    foreach (['', '#123456', '#fff', [], true, 123] as $invalidColor) {
+        requestApi('add_task', 'POST', ['title' => '不正な色のTODO', 'background_color' => $invalidColor], $cookie, 422);
+    }
+    verify(activeIds($cookie) === $beforeInvalidColors, '不正な色を指定したTODOは作成しない');
     $colorTask = requestApi('add_task', 'POST', ['title' => '背景色の検証'], $cookie, 201)['data'];
     $colorId = $colorTask['id'];
     verify($colorTask['background_color'] === null, '新規TODOは共通の背景色を使う');
@@ -471,6 +478,16 @@ try {
     $backgrounds = array_column(requestApi('get_tasks', 'GET', null, $cookie, 200)['data'], 'background_color', 'id');
     $lastColor = $taskPalette[count($taskPalette) - 1]['value'];
     verify($backgrounds[$colorId] === $lastColor, '不正値や他人の操作では保存済み色を変更しない');
+    $colorEdit = requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '色と内容を一緒に保存', 'background_color' => '#fecaca'], $cookie, 200)['data'];
+    verify($colorEdit['title'] === '色と内容を一緒に保存' && $colorEdit['background_color'] === '#FECACA', '編集画面から内容と色を同時に保存し大文字化する');
+    foreach (['#123456', '', [], 123, true] as $invalidColor) {
+        requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '保存しないタイトル', 'background_color' => $invalidColor], $cookie, 422);
+    }
+    $afterInvalidEdit = array_column(requestApi('get_tasks', 'GET', null, $cookie, 200)['data'], null, 'id')[$colorId];
+    verify($afterInvalidEdit['title'] === '色と内容を一緒に保存' && $afterInvalidEdit['background_color'] === '#FECACA', '不正な色を含む編集では内容も色も更新しない');
+    requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '他人の変更', 'background_color' => null], $otherCookie, 404);
+    verify(requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '色を標準に戻す', 'background_color' => null], $cookie, 200)['data']['background_color'] === null, '編集から標準の色へ戻せる');
+    requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '背景色の検証', 'background_color' => $lastColor], $cookie, 200);
     $editedColorTask = requestApi('edit_task', 'PATCH', ['id' => $colorId, 'title' => '背景色の編集'], $cookie, 200)['data'];
     verify($editedColorTask['background_color'] === $lastColor, '通常の編集で背景色を保持');
     verify(requestApi('update_task', 'PATCH', ['id' => $colorId, 'progress' => 37], $cookie, 200)['data']['background_color'] === $lastColor, '進捗の更新で背景色を保持');

@@ -107,6 +107,7 @@ async function createScreen() {
             }
             // 起動時に参照するフォーム部品は、カードとは別に用意する。
             if (selector.endsWith('-form')) node.querySelector = child => node.field(child);
+            if (selector === '#calendar-page') node.querySelector = element;
             elements.set(selector, node);
         }
         return elements.get(selector);
@@ -128,6 +129,7 @@ async function createScreen() {
     let nextRecurringTask = null;
     const documentListeners = new Map();
     const context = vm.createContext({
+        Date,
         document: {
             body: new Element('body'),
             querySelector: element, querySelectorAll: () => [], createElement: tag => new Element(tag),
@@ -141,7 +143,9 @@ async function createScreen() {
         requestAnimationFrame() { return 1; },
         cancelAnimationFrame() {},
         taskSchedule: require('../../src/public/assets/task-schedule.js'),
+        taskCalendar: require('../../src/public/assets/task-calendar.js'),
         taskRecurrence: require('../../src/public/assets/task-recurrence.js'),
+        discardSettingsPreview() {},
         async fetch(url, options) {
             requests.push({ url, ...options });
             if (url === '/api/get_tasks.php') {
@@ -167,6 +171,12 @@ async function createScreen() {
                 data.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
                 return { ok: true, async json() { return { data: [] }; } };
             }
+            if (url === '/api/add_task.php') {
+                const input = JSON.parse(options.body);
+                const task = { ...input, id: Math.max(0, ...data.map(task => task.id)) + 1, progress: 0 };
+                data.push(task);
+                return { ok: true, async json() { return { data: { ...task } }; } };
+            }
             if (url === '/api/delete_task.php') {
                 const id = JSON.parse(options.body).id;
                 data.splice(data.findIndex(task => task.id === id), 1);
@@ -189,6 +199,7 @@ async function createScreen() {
             throw new Error(`想定外のAPI: ${url}`);
         },
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../src/public/assets/calendar-view.js'), 'utf8'), context);
     const source = fs.readFileSync(path.join(__dirname, '../../src/public/assets/app.js'), 'utf8');
     vm.runInContext(source.slice(0, source.lastIndexOf('\ninitialize().catch(')), context);
     const run = code => vm.runInContext(code, context);

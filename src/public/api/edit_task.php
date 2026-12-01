@@ -38,10 +38,11 @@ try {
     }
 
     require_once dirname(__DIR__, 2) . '/app/task_input.php';
+    require_once dirname(__DIR__, 2) . '/app/task_colors.php';
     /** @var PDO $pdo */
     $pdo = require dirname(__DIR__, 2) . '/app/db.php';
     $pdo->beginTransaction();
-    $statement = $pdo->prepare('SELECT task_type, starts_at, scheduled_at, repeat_type, repeat_day, repeat_time, repeat_timezone FROM tasks WHERE id = :id AND user_id = :user_id AND completed = FALSE FOR UPDATE');
+    $statement = $pdo->prepare('SELECT task_type, starts_at, scheduled_at, background_color, repeat_type, repeat_day, repeat_time, repeat_timezone FROM tasks WHERE id = :id AND user_id = :user_id AND completed = FALSE FOR UPDATE');
     $statement->execute([':id' => $id, ':user_id' => $userId]);
     $existingTask = $statement->fetch();
     if ($existingTask === false) {
@@ -52,6 +53,8 @@ try {
     $title = $taskInput['title'];
     $content = $taskInput['content'];
     $scheduledAt = $taskInput['scheduled_at'];
+    $color = array_key_exists('background_color', $input)
+        ? normalizeTaskColor($input['background_color']) : $existingTask['background_color'];
 
     $statement = $pdo->prepare(
         'UPDATE tasks
@@ -60,6 +63,7 @@ try {
              task_type = :task_type,
              starts_at = :starts_at,
              scheduled_at = :scheduled_at,
+             background_color = :background_color,
              repeat_type = :repeat_type,
              repeat_day = :repeat_day,
              repeat_time = :repeat_time,
@@ -76,6 +80,7 @@ try {
         ':task_type' => $taskInput['task_type'],
         ':starts_at' => $taskInput['starts_at'],
         ':scheduled_at' => $scheduledAt,
+        ':background_color' => $color,
         ':repeat_type' => $taskInput['repeat_type'],
         ':repeat_day' => $taskInput['repeat_day'],
         ':repeat_time' => $taskInput['repeat_time'],

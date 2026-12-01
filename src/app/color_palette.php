@@ -16,6 +16,7 @@ function colorComponentKeys(): array
     return [
         'page', 'surface', 'header', 'card', 'input', 'primary', 'primary_text',
         'secondary', 'secondary_text', 'text', 'border', 'progress', 'navigation', 'navigation_active',
+        'calendar', 'calendar_weekdays', 'calendar_holiday',
     ];
 }
 
@@ -23,11 +24,15 @@ function colorPaletteError(array $colors, array $defaults): ?string
 {
     // palette-format.js と同じ組み合わせを、APIへ直接保存する場合にも検証する。
     $textBackgrounds = [
-        'text' => ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active'],
+        'text' => ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active', 'calendar', 'calendar_weekdays', 'calendar_holiday'],
         'primary_text' => ['primary'],
         'secondary_text' => ['secondary'],
     ];
     $palette = array_replace($defaults, $colors);
+    // 旧形式の配色では、既存のカード・補助色をカレンダーにも引き継ぐ。
+    foreach (['calendar' => 'card', 'calendar_weekdays' => 'secondary', 'calendar_holiday' => 'secondary'] as $key => $fallback) {
+        if (!array_key_exists($key, $colors) && array_key_exists($fallback, $colors)) $palette[$key] = $colors[$fallback];
+    }
     foreach ($textBackgrounds as $text => $backgrounds) {
         foreach ($backgrounds as $background) {
             if (colorDistance($palette[$text], $palette[$background]) < 10) {

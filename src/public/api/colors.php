@@ -82,11 +82,16 @@ try {
                     is_int($value) && $value >= 0 && $value <= 6,
                 'blur_enabled', 'shadow_enabled' => is_bool($value),
                 'font' => is_string($value) && in_array($value, ['default', 'sans', 'serif', 'rounded', 'system'], true),
+                'calendar_holidays' => is_array($value) && array_is_list($value)
+                    && count($value) <= 7
+                    && count(array_filter($value, static fn ($day) => is_int($day) && $day >= 0 && $day <= 6)) === count($value)
+                    && count(array_unique($value, SORT_REGULAR)) === count($value),
                 default => false,
             };
             if (!$valid) {
-                respond(['error' => '表示設定を確認してください。枠は0〜6px、フォントは選択肢から指定します。'], 422);
+                respond(['error' => '表示設定を確認してください。枠は0〜6px、フォントと休日は選択肢から指定します。'], 422);
             }
+            if ($key === 'calendar_holidays') sort($appearance[$key]);
         }
         $appearanceJson = json_encode((object) $appearance, JSON_THROW_ON_ERROR);
     }

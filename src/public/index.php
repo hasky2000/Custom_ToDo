@@ -12,6 +12,8 @@ $colorScriptVersion = filemtime(__DIR__ . '/assets/colors.js');
 $paletteScriptVersion = filemtime(__DIR__ . '/assets/palette-format.js');
 $queueScriptVersion = filemtime(__DIR__ . '/assets/settings-save-queue.js');
 $scheduleScriptVersion = filemtime(__DIR__ . '/assets/task-schedule.js');
+$calendarScriptVersion = filemtime(__DIR__ . '/assets/task-calendar.js');
+$calendarViewVersion = filemtime(__DIR__ . '/assets/calendar-view.js');
 $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
 ?>
 <!doctype html>
@@ -69,14 +71,15 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
     <script src="/assets/settings-save-queue.js?v=<?= $queueScriptVersion ?>" defer></script>
     <script src="/assets/colors.js?v=<?= $colorScriptVersion ?>" defer></script>
     <script src="/assets/task-schedule.js?v=<?= $scheduleScriptVersion ?>" defer></script>
+    <script src="/assets/task-calendar.js?v=<?= $calendarScriptVersion ?>" defer></script>
+    <script src="/assets/calendar-view.js?v=<?= $calendarViewVersion ?>" defer></script>
     <script src="/assets/task-recurrence.js?v=<?= $recurrenceScriptVersion ?>" defer></script>
     <script src="/assets/app.js?v=<?= $appScriptVersion ?>" defer></script>
 </head>
 <body class="theme-app min-h-screen bg-page font-sans text-ink">
     <section id="auth-view" class="mx-auto flex min-h-screen max-w-lg items-start bg-surface px-6 py-12 shadow-xl">
         <div class="w-full">
-            <p class="text-xs font-semibold uppercase tracking-[0.22em] text-ink">Custom ToDo</p>
-            <h1 class="mt-2 text-3xl font-bold">おかえりなさい</h1>
+            <h1 class="text-3xl font-bold">CUSTOM TODO</h1>
             <p class="mt-2 text-sm text-ink">メールアドレスとパスワードでログインしてください。</p>
 
             <div class="mt-8 grid grid-cols-2 rounded-xl bg-accent p-1">
@@ -175,6 +178,44 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                 <div id="task-list" class="space-y-6"></div>
             </section>
 
+            <section id="calendar-page" class="hidden" aria-label="カレンダー">
+                <div class="calendar-toolbar">
+                    <div class="calendar-month-summary">
+                        <h2 id="calendar-month-title"></h2>
+                        <p id="calendar-month-count" aria-live="polite"></p>
+                    </div>
+                    <div class="calendar-month-controls" aria-label="表示する月">
+                        <button id="calendar-today" type="button" class="calendar-today">今日</button>
+                        <button id="calendar-previous" type="button" class="calendar-month-arrow" aria-label="前の月">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <button id="calendar-next" type="button" class="calendar-month-arrow" aria-label="次の月">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <p id="calendar-help" class="calendar-help">日付を選ぶと一覧を表示します。「＋」で選択日のタスクを追加できます。</p>
+                <div class="calendar-month">
+                    <div class="calendar-weekdays" aria-hidden="true">
+                        <?php foreach (['日', '月', '火', '水', '木', '金', '土'] as $day => $label): ?>
+                        <span><?= $label ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                    <div id="calendar-grid" role="group" aria-labelledby="calendar-month-title" aria-describedby="calendar-help"></div>
+                </div>
+                <section class="calendar-agenda" aria-labelledby="calendar-day-title">
+                    <h2 id="calendar-day-title" class="mypage-group-heading" aria-live="polite"></h2>
+                    <ul id="calendar-day-list"></ul>
+                </section>
+                <section class="calendar-agenda" aria-labelledby="calendar-unscheduled-title">
+                    <div class="calendar-agenda-heading">
+                        <h2 id="calendar-unscheduled-title">期限なしのタスク</h2>
+                        <span id="calendar-unscheduled-count"></span>
+                    </div>
+                    <ul id="calendar-unscheduled-list"></ul>
+                </section>
+            </section>
+
             <section id="archive-page" class="hidden" aria-labelledby="completed-list-heading">
                 <div class="mypage-panel space-y-4">
                     <div>
@@ -197,8 +238,8 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                 </div>
             </section>
 
-            <section id="my-page" class="hidden" aria-label="マイページ">
-                <nav class="mypage-list" aria-label="マイページメニュー">
+            <section id="my-page" class="hidden" aria-label="設定メニュー">
+                <nav class="mypage-list" aria-label="設定メニュー">
                     <div class="mypage-group">
                         <a id="open-archive-page" href="#archive" class="mypage-row">
                             <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -255,6 +296,12 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                             </svg>
                             <span class="mypage-row-text"><span class="mypage-row-title">フォント</span><span class="mypage-row-description">文字の書体</span></span>
                         </a>
+                        <a href="#settings/calendar" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">カレンダー</span><span class="mypage-row-description">休日として色を変える曜日</span></span>
+                        </a>
                     </div>
                     <div class="mypage-group" role="group" aria-labelledby="settings-sharing-heading">
                         <h2 id="settings-sharing-heading" class="mypage-group-heading">共有</h2>
@@ -279,6 +326,10 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                         <label for="appearance-preview-input" class="block text-sm font-semibold">入力欄のプレビュー</label>
                         <input id="appearance-preview-input" type="text" value="Custom ToDo — TODOリスト" readonly
                             class="w-full rounded-lg border border-line bg-field px-3 py-2">
+                        <div id="appearance-preview-card" class="rounded-lg border border-line bg-card p-4 shadow-sm">
+                            <p class="font-semibold">TODOカードのプレビュー</p>
+                            <p class="mt-2 text-sm">タスクを囲む枠の太さを確認できます。</p>
+                        </div>
                         <div class="flex flex-wrap gap-2">
                             <span class="appearance-preview-button rounded-lg bg-main px-4 py-2 text-sm font-semibold text-primary-ink">メインボタン</span>
                             <span class="appearance-preview-button rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-secondary-ink">サブボタン</span>
@@ -286,6 +337,18 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                     </div>
                 </div>
                 <form id="colors-form" novalidate>
+                    <fieldset data-settings-category="calendar" class="mypage-fieldset">
+                        <legend class="mypage-fieldset-title">休日</legend>
+                        <p id="calendar-holiday-help" class="mb-4 text-sm">色を変える曜日を複数選択できます。選択しない場合は、すべて通常の色で表示します。</p>
+                        <div class="calendar-holiday-options" aria-describedby="calendar-holiday-help">
+                            <?php foreach (['日', '月', '火', '水', '木', '金', '土'] as $day => $label): ?>
+                            <label class="calendar-holiday-option">
+                                <input type="checkbox" data-calendar-holiday value="<?= $day ?>" class="size-5 accent-progress"<?= in_array($day, [0, 6], true) ? ' checked' : '' ?>>
+                                <span><?= $label ?>曜日</span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
                     <fieldset data-settings-category="effects" class="mypage-fieldset space-y-5">
                         <legend class="mypage-fieldset-title">枠・効果</legend>
                         <div class="mypage-control-list">
@@ -298,9 +361,12 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                                 </div>
                             </div>
                             <div class="mypage-control-row">
-                                <label for="card-border-width" class="text-sm font-medium">カードの枠の太さ</label>
+                                <div class="min-w-0">
+                                    <label for="card-border-width" class="text-sm font-medium">カードの枠の太さ</label>
+                                    <p id="card-border-help" class="mt-1 text-xs">TODOのタスク枠などに適用します。上のカード見本で確認できます。</p>
+                                </div>
                                 <div class="mypage-number-control">
-                                    <input id="card-border-width" type="number" min="0" max="6" step="1" required
+                                    <input id="card-border-width" type="number" min="0" max="6" step="1" required aria-describedby="card-border-help"
                                         class="min-w-0 w-full rounded-lg border border-line bg-field px-3 py-2">
                                     <span class="text-sm">px</span>
                                 </div>
@@ -377,7 +443,7 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                     </section>
                     <p id="colors-message" class="mypage-feedback" role="status"></p>
                     <div class="settings-actions">
-                        <button type="submit" class="rounded-lg bg-main px-4 py-3 text-sm font-semibold text-primary-ink disabled:opacity-50">今すぐ保存</button>
+                        <button type="submit" class="rounded-lg bg-main px-4 py-3 text-sm font-semibold text-primary-ink disabled:opacity-50">保存</button>
                         <div class="color-reset-actions">
                             <button id="cancel-colors" type="button" class="rounded-lg bg-accent px-4 py-3 text-sm font-semibold text-secondary-ink disabled:opacity-50">変更を取り消す</button>
                             <button id="reset-colors" data-settings-category="colors" type="button" disabled>カラーを初期設定に戻す</button>
@@ -479,18 +545,24 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
             </svg>
         </button>
 
-        <nav class="main-navigation fixed inset-x-0 bottom-0 z-20 mx-auto grid max-w-lg grid-cols-2 border-t border-line bg-navigation p-2" aria-label="メインナビゲーション">
-            <button id="show-todo-page" type="button" class="flex items-center justify-center gap-2 rounded-xl bg-selected px-3 py-3 text-sm font-semibold text-ink">
+        <nav class="main-navigation fixed inset-x-0 bottom-0 z-20 mx-auto grid max-w-lg grid-cols-3 border-t border-line bg-navigation p-2" aria-label="メインナビゲーション">
+            <button id="show-todo-page" type="button" class="navigation-button bg-selected font-semibold text-ink">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" stroke-linecap="round"/>
                 </svg>
                 <span>TODO</span>
             </button>
-            <button id="show-my-page" type="button" class="flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-medium text-ink">
+            <button id="show-calendar-page" type="button" class="navigation-button font-medium text-ink">
                 <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0" stroke-linecap="round"/>
+                    <rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" stroke-linecap="round"/>
                 </svg>
-                <span>マイページ</span>
+                <span>カレンダー</span>
+            </button>
+            <button id="show-my-page" type="button" class="navigation-button font-medium text-ink">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m9 3-.5 2-2 .9-1.9-.6-2 3.4L4 10.2v2.3L2.6 14l2 3.4 1.9-.6 2 .9L9 20h4l.5-2.3 2-.9 1.9.6 2-3.4-1.4-1.5v-2.3l1.4-1.5-2-3.4-1.9.6-2-.9L13 3Z"/><circle cx="11" cy="11.5" r="3"/>
+                </svg>
+                <span>設定</span>
             </button>
         </nav>
 
@@ -535,11 +607,13 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
             </div>
 
             <div>
-                <label for="content" class="block font-medium">内容</label>
-                <textarea id="content" name="content" maxlength="511" rows="3" aria-describedby="content-help"
+                <label for="content" class="block font-medium">メモ</label>
+                <textarea id="content" name="content" maxlength="511" rows="3"
                     class="mt-1 w-full rounded-lg border border-line bg-field px-3 py-2 focus:border-main focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
-                <p id="content-help" class="mt-1 text-xs text-ink">511文字以内で入力してください。</p>
             </div>
+
+            <input id="task-color" name="background_color" type="hidden" value="">
+            <div id="task-color-controls" class="task-form-color-controls"></div>
 
             <div>
                 <label for="task-type" class="block font-medium">タスクの種類</label>
@@ -591,10 +665,12 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
 
             <div>
                 <label for="edit-content" class="block font-medium">内容</label>
-                <textarea id="edit-content" name="content" maxlength="511" rows="3" aria-describedby="edit-content-help"
+                <textarea id="edit-content" name="content" maxlength="511" rows="3"
                     class="mt-1 w-full rounded-lg border border-line bg-field px-3 py-2 focus:border-main focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
-                <p id="edit-content-help" class="mt-1 text-xs text-ink">511文字以内で入力してください。</p>
             </div>
+
+            <input id="edit-task-color" name="background_color" type="hidden">
+            <div id="edit-task-color-controls" class="task-form-color-controls"></div>
 
             <div>
                 <label for="edit-task-type" class="block font-medium">タスクの種類</label>

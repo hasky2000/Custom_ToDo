@@ -79,10 +79,16 @@ try {
         'blur_enabled' => true,
         'shadow_enabled' => false,
         'font' => 'serif',
+        'calendar_holidays' => [0, 2, 6],
     ];
     $saved = appearanceRequest('colors', 'PUT', ['colors' => $colors, 'appearance' => $settings], $cookie);
     verifyAppearance($saved['appearance'] == $settings && $saved['colors'] == $colors, '枠の最小・最大値、ブラー、影、フォントを配色と一緒に保存');
     verifyAppearance(appearanceRequest('colors', 'GET', null, $cookie)['appearance'] == $settings, '再取得でも設定を保持');
+    $unsortedSettings = array_replace($settings, ['calendar_holidays' => [6, 0, 2]]);
+    verifyAppearance(appearanceRequest('colors', 'PUT', ['colors' => $colors, 'appearance' => $unsortedSettings], $cookie)['appearance'] == $settings, '休日曜日を昇順に正規化');
+    $noHolidays = array_replace($settings, ['calendar_holidays' => []]);
+    verifyAppearance(appearanceRequest('colors', 'PUT', ['colors' => $colors, 'appearance' => $noHolidays], $cookie)['appearance'] == $noHolidays, '休日を指定しない設定も保存できる');
+    appearanceRequest('colors', 'PUT', ['colors' => $colors, 'appearance' => $settings], $cookie);
 
     // appearance を送らない旧画面でも、表示設定を消さずに配色を更新できる。
     $updatedColors = ['primary' => '#404C88'];
@@ -103,6 +109,14 @@ try {
         ['font' => 'url(https://example.invalid)'],
         ['font' => 123],
         ['unknown' => true],
+        ['calendar_holidays' => null],
+        ['calendar_holidays' => [0, 0]],
+        ['calendar_holidays' => [7]],
+        ['calendar_holidays' => [-1]],
+        ['calendar_holidays' => ['1']],
+        ['calendar_holidays' => [true]],
+        ['calendar_holidays' => [[]]],
+        ['calendar_holidays' => (object) ['day' => 0]],
     ] as $invalid) {
         appearanceRequest('colors', 'PUT', ['colors' => ['primary' => '#FFFFFF'], 'appearance' => $invalid], $cookie, 422);
     }

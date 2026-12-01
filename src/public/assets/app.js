@@ -35,10 +35,12 @@ const newPassword = document.querySelector('#new-password');
 const newPasswordConfirmation = document.querySelector('#new-password-confirmation');
 const newPasswordConfirmationError = document.querySelector('#new-password-confirmation-error');
 const todoPage = document.querySelector('#todo-page');
+const calendarPage = document.querySelector('#calendar-page');
 const myPage = document.querySelector('#my-page');
 const pageTitle = document.querySelector('#page-title');
 const headerBack = document.querySelector('#header-back');
 const showTodoPageButton = document.querySelector('#show-todo-page');
+const showCalendarPageButton = document.querySelector('#show-calendar-page');
 const showMyPageButton = document.querySelector('#show-my-page');
 const completedTaskList = document.querySelector('#completed-task-list');
 const completedTaskCount = document.querySelector('#completed-task-count');
@@ -64,6 +66,7 @@ let dragState = null;
 let currentPage = 'todo';
 let pageRequestId = 0;
 let taskLabelDay = '';
+let calendarView = null;
 
 function setPasswordVisibility(button, visible) {
     const input = document.querySelector(`#${button.dataset.passwordToggle}`);
@@ -92,6 +95,7 @@ function showAuthView() {
     pendingTaskCompletions.clear();
     closeTaskCompletionDialog();
     tasks = [];
+    calendarView?.reset();
     taskDataVersion++;
     hidePasswords();
     resetPasswordChangeForm();
@@ -117,24 +121,27 @@ async function showApp(user) {
 }
 
 function showPage(page) {
+    if (currentPage === 'settings-detail' && page !== 'settings-detail') discardSettingsPreview();
     closeTaskCompletionDialog();
     hidePasswords();
     resetPasswordChangeForm();
     currentPage = page;
     pageRequestId++;
     const isTodoPage = page === 'todo';
-    appShell.dataset.section = isTodoPage ? 'todo' : 'my';
+    appShell.dataset.section = isTodoPage ? 'todo' : page === 'calendar' ? 'calendar' : 'my';
     todoPage.classList.toggle('hidden', !isTodoPage);
+    calendarPage.classList.toggle('hidden', page !== 'calendar');
     myPage.classList.toggle('hidden', page !== 'my');
     archivePage.classList.toggle('hidden', page !== 'archive');
     settingsPage.classList.toggle('hidden', page !== 'settings');
     settingsDetailPage.classList.toggle('hidden', page !== 'settings-detail');
     accountPage.classList.toggle('hidden', page !== 'account');
     passwordChangePage.classList.toggle('hidden', page !== 'password-change');
-    openTaskFormButton.classList.toggle('hidden', !isTodoPage);
+    openTaskFormButton.classList.toggle('hidden', !isTodoPage && page !== 'calendar');
     pageTitle.textContent = {
         todo: 'TODOリスト',
-        my: 'マイページ',
+        calendar: 'カレンダー',
+        my: '設定',
         archive: 'アーカイブ',
         settings: '設定',
         'settings-detail': '設定',
@@ -150,13 +157,13 @@ function showPage(page) {
     }[page];
     headerBack.classList.toggle('hidden', !backPage);
     headerBack.href = `#${backPage ?? 'todo'}`;
-    headerBack.setAttribute('aria-label', { settings: '設定に戻る', account: 'アカウントに戻る' }[backPage] ?? 'マイページに戻る');
-    const navigationButtons = { todo: showTodoPageButton, my: showMyPageButton };
-    const selectedNavigation = page === 'todo' ? 'todo' : 'my';
+    headerBack.setAttribute('aria-label', { settings: '設定に戻る', account: 'アカウントに戻る' }[backPage] ?? '設定メニューに戻る');
+    const navigationButtons = { todo: showTodoPageButton, calendar: showCalendarPageButton, my: showMyPageButton };
+    const selectedNavigation = ['todo', 'calendar'].includes(page) ? page : 'my';
     for (const [name, button] of Object.entries(navigationButtons)) {
         button.className = name === selectedNavigation
-            ? 'flex items-center justify-center gap-2 rounded-xl bg-selected px-3 py-3 text-sm font-semibold text-ink'
-            : 'flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-medium text-ink';
+            ? 'navigation-button bg-selected font-semibold text-ink'
+            : 'navigation-button font-medium text-ink';
         if (name === selectedNavigation) {
             button.setAttribute('aria-current', 'page');
         } else {
@@ -164,6 +171,7 @@ function showPage(page) {
         }
     }
     showMessage('');
+    renderCalendar();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -261,6 +269,7 @@ function taskFormPayload(form) {
         task_type: form.elements.namedItem('task_type').value,
         starts_at: dateValue('starts_at'),
         scheduled_at: dateValue('scheduled_at'),
+        background_color: document.querySelector(form === editTaskForm ? '#edit-task-color' : '#task-color').value || null,
         ...taskRecurrence.payload(form),
     };
 }
@@ -377,13 +386,16 @@ function createTaskScheduleElement(task, completed = false) {
 function refreshTaskTimings() {
     if (document.hidden || appShell.classList.contains('hidden')) return;
     const now = Date.now();
-    taskList.querySelectorAll('.task-timing').forEach(element => updateTaskTiming(element, now));
+    for (const list of [taskList, calendarView?.dayList, calendarView?.unscheduledList]) {
+        list?.querySelectorAll('.task-timing').forEach(element => updateTaskTiming(element, now));
+    }
     const day = taskSchedule.dayKey(new Date(now));
     if (day !== taskLabelDay) {
         taskList.querySelectorAll('[data-task-date-label]').forEach(label => {
             label.textContent = taskSchedule.dateLabel(label.dataset.taskDateLabel, now);
         });
         taskLabelDay = day;
+        renderCalendar();
     }
 }
 setInterval(refreshTaskTimings, 1000);
@@ -396,7 +408,7 @@ function applyTaskColor(card, color) {
     else card.style.removeProperty('--task-line-color');
 }
 
-function createTaskColorControls(task, item) {
+function createTaskColorControls(task, item, idPrefix = '', onPreview = null) {
     const palette = JSON.parse(document.querySelector('#task-color-palette').textContent);
     let selectedColor = task.background_color ?? null;
     let saving = false;
@@ -406,10 +418,13 @@ function createTaskColorControls(task, item) {
     trigger.type = 'button';
     trigger.className = 'task-color-trigger';
     trigger.setAttribute('aria-label', `${task.title}の色を選択`);
-    trigger.setAttribute('aria-controls', `task-color-options-${task.id}`);
+    trigger.setAttribute('aria-controls', `${idPrefix}task-color-options-${task.id}`);
     trigger.title = 'タスクの色を選択';
+    const colorLabel = document.createElement('span');
+    colorLabel.className = 'task-color-label';
+    colorLabel.textContent = '色の変更';
     const options = document.createElement('div');
-    options.id = `task-color-options-${task.id}`;
+    options.id = `${idPrefix}task-color-options-${task.id}`;
     options.className = 'task-color-options';
     const grid = document.createElement('div');
     grid.className = 'task-color-grid';
@@ -437,6 +452,14 @@ function createTaskColorControls(task, item) {
             showOptions(false);
             return;
         }
+        // 編集画面では選択だけを反映し、内容と一緒に保存ボタンで確定する。
+        if (onPreview) {
+            selectedColor = color;
+            onPreview(color);
+            updateSelection();
+            showOptions(false);
+            return;
+        }
         saving = true;
         section.dataset.saving = 'true';
         section.setAttribute('aria-busy', 'true');
@@ -459,6 +482,7 @@ function createTaskColorControls(task, item) {
                 return;
             }
             applyTaskColor(item.querySelector('details'), selectedColor);
+            renderCalendar();
             updateSelection();
             showOptions(false);
             message.textContent = '色を保存しました。';
@@ -492,23 +516,35 @@ function createTaskColorControls(task, item) {
     reset.addEventListener('click', () => selectColor(null));
     trigger.addEventListener('click', () => showOptions(options.hidden));
     section.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !options.hidden) {
             event.preventDefault();
             showOptions(false);
             trigger.focus();
         }
     });
     options.append(grid, reset);
-    section.append(trigger, options);
+    section.append(trigger, colorLabel, options);
     showOptions(false);
     updateSelection();
     return { section, message };
 }
 
-function createTaskElement(task, total) {
+function fillTaskFormColorPicker(form, task = { id: 'new', title: '新しいTODO', background_color: null }) {
+    const editing = form === editTaskForm;
+    const field = document.querySelector(editing ? '#edit-task-color' : '#task-color');
+    field.value = task.background_color ?? '';
+    const controls = createTaskColorControls(task, null, editing ? 'edit-' : 'create-', color => {
+        field.value = color ?? '';
+    });
+    document.querySelector(editing ? '#edit-task-color-controls' : '#task-color-controls').replaceChildren(controls.section);
+}
+
+function createTaskElement(task, total, { view = 'todo', sortable = true } = {}) {
+    const idPrefix = view === 'todo' ? '' : `${view}-`;
     const item = document.createElement('li');
     item.className = 'task-item';
     item.dataset.taskId = task.id;
+    item.dataset.taskView = view;
     item.dataset.progress = task.progress ?? 0;
     const details = document.createElement('details');
     details.className = 'task-card group overflow-hidden border border-line bg-card shadow-sm';
@@ -540,9 +576,9 @@ function createTaskElement(task, total) {
     chevron.setAttribute('aria-hidden', 'true');
     chevron.innerHTML = '<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-    summary.dataset.dragEnabled = String(total >= 2 && !isReordering && pendingTaskCompletions.size === 0);
+    summary.dataset.dragEnabled = String(sortable && total >= 2 && !isReordering && pendingTaskCompletions.size === 0);
     summary.addEventListener('keydown', (event) => {
-        if (event.target === summary) moveTaskWithKeyboard(event, item);
+        if (sortable && event.target === summary) moveTaskWithKeyboard(event, item);
     });
     summary.addEventListener('pointerdown', (event) => {
         summary.dataset.dragMoved = 'false';
@@ -579,15 +615,15 @@ function createTaskElement(task, total) {
     const progressLabel = document.createElement('label');
     progressLabel.className = 'text-sm font-semibold';
     progressLabel.textContent = '進捗';
-    progressLabel.htmlFor = `progress-${task.id}`;
+    progressLabel.htmlFor = `${idPrefix}progress-${task.id}`;
 
     const progressValue = document.createElement('output');
     progressValue.className = 'text-sm font-bold text-ink';
-    progressValue.htmlFor = `progress-${task.id}`;
+    progressValue.htmlFor = `${idPrefix}progress-${task.id}`;
     progressValue.textContent = `${task.progress ?? 0}%`;
 
     const progressInput = document.createElement('input');
-    progressInput.id = `progress-${task.id}`;
+    progressInput.id = `${idPrefix}progress-${task.id}`;
     progressInput.type = 'range';
     progressInput.min = '0';
     progressInput.max = '100';
@@ -604,9 +640,7 @@ function createTaskElement(task, total) {
     updateButton.type = 'button';
     updateButton.className = 'mt-4 w-full bg-main px-3 py-2 text-sm font-semibold text-primary-ink';
     updateButton.textContent = '進捗を保存';
-    updateButton.addEventListener('click', () => {
-        updateTask(task.id, Number(progressInput.value));
-    });
+    updateButton.addEventListener('click', () => updateTask(task.id, Number(progressInput.value)));
 
     progressHeader.append(progressLabel, progressValue);
     progressArea.append(progressHeader, progressInput, updateButton);
@@ -626,7 +660,7 @@ function createTaskElement(task, total) {
     deleteButton.textContent = '削除';
     deleteButton.addEventListener('click', () => deleteTask(task.id));
 
-    const colorControls = createTaskColorControls(task, item);
+    const colorControls = createTaskColorControls(task, item, idPrefix);
     actionArea.append(editButton, deleteButton, colorControls.section);
     detailArea.append(progressArea, actionArea, colorControls.message);
     details.append(summary, detailArea);
@@ -647,7 +681,18 @@ async function getTasks() {
     renderTasks();
 }
 
+function renderCalendar() {
+    if (currentPage !== 'calendar') return;
+    calendarView ??= new TaskCalendarView(
+        calendarPage,
+        task => { if (!pendingTaskCompletions.has(task.id)) openEditDialog(task); },
+        (task, view) => createTaskElement(task, 1, { view, sortable: false }),
+    );
+    calendarView.render(tasks, pendingTaskCompletions);
+}
+
 function renderTasks() {
+    renderCalendar();
     if (dragState) {
         cancelTaskDrag({});
     }
@@ -1030,6 +1075,7 @@ function openEditDialog(task) {
     document.querySelector('#edit-id').value = task.id;
     document.querySelector('#edit-title').value = task.title;
     document.querySelector('#edit-content').value = task.content ?? '';
+    fillTaskFormColorPicker(editTaskForm, task);
     taskFormOriginals.set(editTaskForm, task);
     document.querySelector('#edit-task-type').value = taskSchedule.typeOf(task);
     document.querySelector('#edit-starts-at').value = toDateTimeLocalValue(task.starts_at);
@@ -1071,6 +1117,7 @@ function refreshTaskCompletionState(id) {
     const item = taskList.querySelector(`[data-task-id="${id}"]`);
     if (item) updateTaskCompletionState(item);
     updateTaskDragAreas();
+    renderCalendar();
 }
 
 function completeTask(id) {
@@ -1151,6 +1198,7 @@ async function finishTaskCompletion(id, pending) {
     taskCount.textContent = `${remaining}件`;
     if (remaining === 0 || pending.nextTask) renderTasks();
     else updateTaskDragAreas();
+    renderCalendar();
     if (currentPage === 'archive') {
         try {
             await getCompletedTasks(pageRequestId);
@@ -1236,6 +1284,7 @@ taskForm.addEventListener('submit', async (event) => {
     try {
         await addTask(taskFormPayload(taskForm));
         taskForm.reset();
+        fillTaskFormColorPicker(taskForm);
         taskRecurrence.fillForm(taskForm);
         updateTaskFormState(taskForm);
         taskDialog.close();
@@ -1272,6 +1321,22 @@ editTaskForm.addEventListener('submit', async (event) => {
 });
 
 openTaskFormButton.addEventListener('click', () => {
+    fillTaskFormColorPicker(taskForm, {
+        id: 'new', title: '新しいTODO', background_color: document.querySelector('#task-color').value || null,
+    });
+    if (currentPage === 'calendar') {
+        const date = calendarView?.selectedDate ?? taskSchedule.dayKey(new Date());
+        taskForm.elements.namedItem('task_type').value = 'deadline';
+        taskForm.elements.namedItem('starts_at').value = '';
+        taskForm.elements.namedItem('scheduled_at').value = `${date}T23:59`;
+        taskForm.dataset.calendarDatePreset = 'true';
+    } else if (taskForm.dataset.calendarDatePreset === 'true') {
+        // カレンダーの日付指定を、TODO画面からの次の追加へ持ち越さない。
+        taskForm.elements.namedItem('task_type').value = 'unscheduled';
+        taskForm.elements.namedItem('starts_at').value = '';
+        taskForm.elements.namedItem('scheduled_at').value = '';
+        delete taskForm.dataset.calendarDatePreset;
+    }
     updateTaskFormState(taskForm);
     taskDialog.showModal();
     document.querySelector('#title').focus();
@@ -1300,6 +1365,7 @@ editTaskDialog.addEventListener('click', (event) => {
 showLoginButton.addEventListener('click', () => selectAuthForm('login'));
 showRegisterButton.addEventListener('click', () => selectAuthForm('register'));
 showTodoPageButton.addEventListener('click', () => navigateToPage('todo'));
+showCalendarPageButton.addEventListener('click', () => navigateToPage('calendar'));
 showMyPageButton.addEventListener('click', () => navigateToPage('my'));
 
 function navigateToPage(page) {
@@ -1326,11 +1392,11 @@ async function activateCurrentPage() {
     const category = route === 'colors' ? 'colors' : route.startsWith('settings/') ? route.slice(9) : null;
     if (route === 'account/password') {
         showPage('password-change');
-    } else if (['colors', 'effects', 'fonts', 'sharing'].includes(category)) {
+    } else if (['colors', 'effects', 'fonts', 'calendar', 'sharing'].includes(category)) {
         showPage('settings-detail');
         showSettingsCategory(category);
     } else {
-        showPage(['todo', 'my', 'archive', 'settings', 'account'].includes(route) ? route : 'todo');
+        showPage(['todo', 'calendar', 'my', 'archive', 'settings', 'account'].includes(route) ? route : 'todo');
     }
     if (currentPage === 'archive') {
         await openArchivePage();

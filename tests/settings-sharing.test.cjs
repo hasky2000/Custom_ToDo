@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const paletteFormat = require('../src/public/assets/palette-format.js');
 const SettingsSaveQueue = require('../src/public/assets/settings-save-queue.js');
 
-// 共有文字列と今回追加した自動保存だけを確認する。
+// 共有文字列と、保存ボタンからのリクエストの順序を確認する。
 const templates = require('../src/app/color_templates.json');
 const defaults = templates.templates.find(template => template.id === templates.default_id).colors;
 
@@ -11,7 +11,7 @@ test('サーバーの配色テンプレートは複数あり、初期配色を�
     assert.ok(templates.templates.length >= 2);
     assert.equal(new Set(templates.templates.map(template => template.id)).size, templates.templates.length);
     assert.equal(templates.templates.filter(template => template.id === templates.default_id).length, 1);
-    assert.equal(Object.keys(defaults).length, 14);
+    assert.equal(Object.keys(defaults).length, 17);
 });
 
 for (const template of templates.templates) {
@@ -26,7 +26,7 @@ test('初期色を含めてエクスポートし、別ユーザーでも同じ�
     const text = paletteFormat.export({ primary: '#123abc', page: '#CCEEFF' }, defaults);
     const imported = paletteFormat.import(text, defaults);
     assert.deepEqual(imported, { ...defaults, primary: '#123ABC', page: '#CCEEFF' });
-    assert.equal(Object.keys(imported).length, 14);
+    assert.equal(Object.keys(imported).length, 17);
     assert.deepEqual(Object.keys(JSON.parse(text)), ['format', 'version', 'colors']);
 });
 
@@ -35,10 +35,20 @@ test('初期色と空のカスタム色も共有できる', () => {
 });
 
 const textBackgrounds = {
-    text: ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active'],
+    text: ['page', 'surface', 'header', 'card', 'input', 'secondary', 'navigation', 'navigation_active', 'calendar', 'calendar_weekdays', 'calendar_holiday'],
     primary_text: ['primary'],
     secondary_text: ['secondary'],
 };
+
+test('旧14色の共有文字列は既存の背景色を補って取り込める', () => {
+    const legacy = { ...defaults };
+    for (const key of ['calendar', 'calendar_weekdays', 'calendar_holiday']) delete legacy[key];
+    const imported = paletteFormat.import(JSON.stringify({ format: 'custom-todo-palette', version: 1, colors: legacy }), defaults);
+    assert.equal(Object.keys(imported).length, 17);
+    assert.equal(imported.calendar, legacy.card);
+    assert.equal(imported.calendar_weekdays, legacy.secondary);
+    assert.equal(imported.calendar_holiday, legacy.secondary);
+});
 for (const [textKey, backgrounds] of Object.entries(textBackgrounds)) {
     for (const background of backgrounds) {
         test(`${textKey}と${background}が同色になる配色は大文字・小文字が異なっても拒否する`, () => {
@@ -107,12 +117,11 @@ function deferred() {
 
 const settings = (color) => ({ colors: { primary: color }, appearance: { font: 'serif' } });
 
-test('保存中に連続編集しても、最後の色を最後に保存する', async () => {
+test('保存操作が続いても、最後に確定した色を最後に保存する', async () => {
     const firstRequest = deferred();
     const sent = [];
     const saved = [];
     const queue = new SettingsSaveQueue({
-        delay: 10000,
         send: async (value) => {
             sent.push(value);
             if (sent.length === 1) await firstRequest.promise;
@@ -121,7 +130,7 @@ test('保存中に連続編集しても、最後の色を最後に保存する',
         onSaved: (value, latest) => saved.push({ color: value.colors.primary, latest }),
     });
     try {
-        const running = queue.schedule(settings('#111111'), 'first', true);
+        const running = queue.schedule(settings('#111111'), 'first');
         queue.schedule(settings('#222222'), 'second');
         queue.schedule(settings('#333333'), 'last');
         firstRequest.resolve();
@@ -132,14 +141,14 @@ test('保存中に連続編集しても、最後の色を最後に保存する',
     } finally { queue.dispose(); }
 });
 
-test('保存前にリロード・離脱する場合もflushで最新の変更を送信する', async () => {
+test('保存ボタンを押した時点の設定を送信し、その後のプレビューは含めない', async () => {
     const sent = [];
-    const queue = new SettingsSaveQueue({ delay: 10000, send: async (value) => { sent.push(value); return value; } });
+    const queue = new SettingsSaveQueue({ send: async (value) => { sent.push(value); return value; } });
     try {
         const draft = settings('#123456');
-        queue.schedule(draft, 'saved');
+        const running = queue.schedule(draft, 'saved');
         draft.colors.primary = '#654321';
-        await queue.flush();
+        await running;
         assert.equal(sent[0].colors.primary, '#123456');
     } finally { queue.dispose(); }
 });
@@ -148,7 +157,7 @@ test('ログアウト後は前のユーザーの応答を反映しない', async
     const request = deferred();
     const saved = [];
     const queue = new SettingsSaveQueue({ send: () => request.promise, onSaved: value => saved.push(value) });
-    const running = queue.schedule(settings('#123456'), 'saved', true);
+    const running = queue.schedule(settings('#123456'), 'saved');
     queue.dispose();
     request.resolve(settings('#123456'));
     await running;
@@ -165,9 +174,9 @@ test('保存に失敗しても、再保存で最新の設定を送信できる',
         onSaved: value => saved.push(value),
     });
     try {
-        await queue.schedule(settings('#111111'), 'saved', true);
+        await queue.schedule(settings('#111111'), 'saved');
         fail = false;
-        await queue.schedule(settings('#222222'), 'retried', true);
+        await queue.schedule(settings('#222222'), 'retried');
         assert.deepEqual(errors, [{ message: 'offline', latest: true }]);
         assert.equal(saved[0].colors.primary, '#222222');
     } finally { queue.dispose(); }

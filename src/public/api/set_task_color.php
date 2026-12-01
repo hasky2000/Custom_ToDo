@@ -38,13 +38,7 @@ try {
     }
 
     require_once dirname(__DIR__, 2) . '/app/task_colors.php';
-    $color = $input['background_color'];
-    if ($color !== null) {
-        if (!is_string($color) || !in_array(strtoupper($color), array_column(taskColorPalette(), 'value'), true)) {
-            respond(['error' => '色は16色のパレットから選択してください。'], 422);
-        }
-        $color = strtoupper($color);
-    }
+    $color = normalizeTaskColor($input['background_color']);
 
     /** @var PDO $pdo */
     $pdo = require dirname(__DIR__, 2) . '/app/db.php';
@@ -60,6 +54,8 @@ try {
         respond(['error' => '色を変更できるTODOが見つかりません。'], 404);
     }
     respond(['data' => $task], 200);
+} catch (InvalidArgumentException $exception) {
+    respond(['error' => $exception->getMessage()], 422);
 } catch (JsonException) {
     respond(['error' => '正しい形式のJSONを送信してください。'], 400);
 } catch (Throwable $exception) {

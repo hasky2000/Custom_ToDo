@@ -64,6 +64,7 @@ function createScreen() {
         setInterval() {},
         taskSchedule: require('../src/public/assets/task-schedule.js'),
         taskRecurrence: require('../src/public/assets/task-recurrence.js'),
+        discardSettingsPreview() {},
         FormData: class {
             get(name) {
                 const selectors = {
@@ -111,7 +112,7 @@ test('変更画面ではアカウントへの戻るリンクを表示し、他�
     assert.equal(screen.element('#header-back').href, '#account');
     assert.equal(screen.element('#header-back')['aria-label'], 'アカウントに戻る');
     assert.equal(screen.element('#password-change-page').classList.contains('hidden'), false);
-    for (const page of ['todo', 'my', 'archive', 'settings', 'settings-detail', 'account']) {
+    for (const page of ['todo', 'calendar', 'my', 'archive', 'settings', 'settings-detail', 'account']) {
         assert.equal(screen.element(`#${page}-page`).classList.contains('hidden'), true);
     }
     await screen.open('account');

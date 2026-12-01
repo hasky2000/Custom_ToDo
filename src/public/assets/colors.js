@@ -22,6 +22,11 @@ const colorGroups = [
         ['border', '罫線・入力枠'],
         ['progress', '進捗バー・チェックボックス'],
     ]],
+    ['カレンダー', [
+        ['calendar', 'カレンダー全体の背景'],
+        ['calendar_weekdays', '曜日欄の背景'],
+        ['calendar_holiday', '休日の背景'],
+    ]],
 ];
 const colorsForm = document.querySelector('#colors-form');
 const colorFields = document.querySelector('#color-fields');
@@ -32,7 +37,6 @@ const defaultColorTemplate = colorTemplates.templates.find(template => template.
 const defaultColors = { ...defaultColorTemplate.colors };
 const resetColorsButton = document.querySelector('#reset-colors');
 const colorResetMessage = document.querySelector('#color-reset-message');
-const resetColorsSuccessMessage = 'カラーを初期設定に戻して保存しました。';
 const defaultAppearance = {
     input_border_width: 1,
     card_border_width: 1,
@@ -40,6 +44,7 @@ const defaultAppearance = {
     blur_enabled: false,
     shadow_enabled: true,
     font: 'default',
+    calendar_holidays: [0, 6],
 };
 const appearanceControls = {
     input_border_width: document.querySelector('#input-border-width'),
@@ -49,6 +54,7 @@ const appearanceControls = {
     shadow_enabled: document.querySelector('#appearance-shadow'),
     font: document.querySelector('#appearance-font'),
 };
+const holidayControls = [...document.querySelectorAll('[data-calendar-holiday]')];
 // 任意のCSSやフォントURLは受け取らず、選択肢に対応したフォントだけを適用する。
 const appearanceFonts = {
     default: "'DM Sans', 'Noto Sans JP', sans-serif",
@@ -63,9 +69,11 @@ let savedAppearance = {};
 let draftAppearance = {};
 let colorsRequestId = 0;
 let settingsReady = false;
+let cancellingSettings = false;
+let settingsPreviewDiscarded = false;
+let currentSettingsCategory = null;
 let settingsSaveQueue = null;
 let settingsStorageKey = null;
-let undoSettings = null;
 const paletteExport = document.querySelector('#palette-export');
 const paletteImport = document.querySelector('#palette-import');
 const paletteMessage = document.querySelector('#palette-message');
@@ -76,10 +84,9 @@ function isHexColor(value) {
 
 function applyColors(colors) {
     const root = document.documentElement;
-    for (const key of Object.keys(defaultColors)) {
-        root.style.removeProperty(`--theme-${key}`);
-        if (isHexColor(colors[key])) {
-            root.style.setProperty(`--theme-${key}`, colors[key]);
+    for (const [key, color] of Object.entries(paletteFormat.completeColors(colors, defaultColors))) {
+        if (isHexColor(color)) {
+            root.style.setProperty(`--theme-${key}`, color);
         }
     }
     document.querySelector('meta[name="theme-color"]').content = colors.header ?? defaultColors.header;
@@ -97,6 +104,8 @@ function applyAppearance(settings) {
     root.dataset.blurEnabled = String(appearance.blur_enabled === true);
     root.dataset.shadowEnabled = String(appearance.shadow_enabled !== false);
     root.style.setProperty('--appearance-font-family', appearanceFonts[appearance.font] ?? appearanceFonts.default);
+    root.dataset.calendarHolidays = (validHolidayDays(appearance.calendar_holidays)
+        ? appearance.calendar_holidays : defaultAppearance.calendar_holidays).join(' ');
 }
 
 function refreshAppearanceFields() {
@@ -109,6 +118,32 @@ function refreshAppearanceFields() {
             control.setCustomValidity('');
         }
     }
+    for (const control of holidayControls) {
+        control.checked = appearance.calendar_holidays.includes(Number(control.value));
+    }
+}
+
+function validHolidayDays(days) {
+    return Array.isArray(days) && days.length <= 7 && new Set(days).size === days.length
+        && days.every(day => Number.isInteger(day) && day >= 0 && day <= 6);
+}
+
+function sameAppearanceValue(first, second) {
+    return Array.isArray(first) && Array.isArray(second)
+        ? first.length === second.length && first.every((value, index) => value === second[index])
+        : first === second;
+}
+
+for (const control of holidayControls) {
+    control.addEventListener('change', () => {
+        if (!settingsReady) return;
+        settingsPreviewDiscarded = false;
+        const days = holidayControls.filter(item => item.checked).map(item => Number(item.value)).sort((a, b) => a - b);
+        if (sameAppearanceValue(days, defaultAppearance.calendar_holidays)) delete draftAppearance.calendar_holidays;
+        else draftAppearance.calendar_holidays = days;
+        applyAppearance(draftAppearance);
+        showSettingsPreviewMessage();
+    });
 }
 
 function refreshSettingsFields() {
@@ -119,6 +154,7 @@ function refreshSettingsFields() {
 
 function previewAppearance(key) {
     if (!settingsReady) return;
+    settingsPreviewDiscarded = false;
     const control = appearanceControls[key];
     let value;
     if (control.type === 'checkbox') {
@@ -133,14 +169,13 @@ function previewAppearance(key) {
     } else {
         value = control.value;
     }
-    rememberSettingsBeforeEditing();
     if (value === defaultAppearance[key]) {
         delete draftAppearance[key];
     } else {
         draftAppearance[key] = value;
     }
     applyAppearance(draftAppearance);
-    scheduleSettingsSave();
+    showSettingsPreviewMessage();
 }
 
 function refreshColorFields() {
@@ -173,8 +208,7 @@ function setColorInputError(key, text) {
 
 function previewColor(key, value) {
     if (!settingsReady) return;
-    // 不正な入力も「変更を取り消す」で戻せるよう、検証より先に記録する。
-    rememberSettingsBeforeEditing();
+    settingsPreviewDiscarded = false;
     const { picker, code } = colorInputs.get(key);
     if (!isHexColor(value)) {
         setColorInputError(key, '#から始まる6桁のカラーコードを入力してください。');
@@ -198,7 +232,7 @@ function previewColor(key, value) {
     applyColors(draftColors);
     refreshTemplateSelection();
     refreshPaletteExport();
-    scheduleSettingsSave();
+    showSettingsPreviewMessage();
 }
 
 function setColorControlsDisabled(disabled) {
@@ -208,16 +242,39 @@ function setColorControlsDisabled(disabled) {
     resetColorsButton.disabled = disabled;
 }
 
-function rememberSettingsBeforeEditing() {
-    // 自動保存後の次の編集では、その時点の保存済み設定を取り消し先にする。
-    undoSettings = { colors: { ...savedColors }, appearance: { ...savedAppearance } };
+function hasUnsavedSettings() {
+    return Object.keys(defaultColors).some(key =>
+        (draftColors[key] ?? defaultColors[key]) !== (savedColors[key] ?? defaultColors[key]))
+        || Object.keys(defaultAppearance).some(key =>
+            !sameAppearanceValue(draftAppearance[key] ?? defaultAppearance[key], savedAppearance[key] ?? defaultAppearance[key]));
 }
 
-function cacheSettings(settings, pending) {
+function showSettingsPreviewMessage() {
+    colorsMessage.textContent = hasUnsavedSettings()
+        ? '未保存の変更があります。「保存」を押してください。'
+        : '保存済みの設定です。';
+    colorResetMessage.textContent = '';
+}
+
+function discardSettingsPreview() {
+    if (!settingsReady) return;
+    settingsPreviewDiscarded = true;
+    draftColors = { ...savedColors };
+    draftAppearance = { ...savedAppearance };
+    applyColors(draftColors);
+    applyAppearance(draftAppearance);
+    refreshSettingsFields();
+    paletteImport.value = '';
+    paletteMessage.textContent = '';
+    colorResetMessage.textContent = '';
+    colorsMessage.textContent = '保存済みの設定に戻しました。';
+}
+
+function cacheSettings(settings) {
     if (!settingsStorageKey) return;
     try {
-        // 保存待ちの編集もユーザーID別に記録し、すぐにリロードしても失わない。
-        localStorage.setItem(settingsStorageKey, JSON.stringify({ ...settings, pending }));
+        // 確定済みの設定だけをキャッシュし、未保存のプレビューは残さない。
+        localStorage.setItem(settingsStorageKey, JSON.stringify({ ...settings, pending: false }));
     } catch {
         // ローカル保存が使えなくても、アカウントへのDB保存は続ける。
     }
@@ -226,7 +283,8 @@ function cacheSettings(settings, pending) {
 function readCachedSettings() {
     try {
         const cache = JSON.parse(localStorage.getItem(settingsStorageKey));
-        if (!cache || typeof cache.pending !== 'boolean') return null;
+        // 以前の自動保存で残った未保存データも、自動では復元・送信しない。
+        if (!cache || cache.pending !== false) return null;
         const colors = paletteFormat.normalizeColors(cache.colors, defaultColors);
         const appearance = cache.appearance;
         if (!appearance || typeof appearance !== 'object' || Array.isArray(appearance)) return null;
@@ -235,8 +293,9 @@ function readCachedSettings() {
             if (key.endsWith('_border_width') && (!Number.isInteger(value) || value < 0 || value > 6)) return null;
             if (key.endsWith('_enabled') && typeof value !== 'boolean') return null;
             if (key === 'font' && !Object.hasOwn(appearanceFonts, value)) return null;
+            if (key === 'calendar_holidays' && !validHolidayDays(value)) return null;
         }
-        return { colors, appearance, pending: cache.pending };
+        return { colors, appearance };
     } catch {
         return null;
     }
@@ -248,11 +307,13 @@ function resetUserColors() {
     settingsSaveQueue = null;
     settingsStorageKey = null;
     settingsReady = false;
+    cancellingSettings = false;
+    settingsPreviewDiscarded = false;
+    currentSettingsCategory = null;
     savedColors = {};
     draftColors = {};
     savedAppearance = {};
     draftAppearance = {};
-    undoSettings = null;
     applyColors({});
     applyAppearance({});
     refreshSettingsFields();
@@ -283,8 +344,8 @@ async function loadUserColors(userId) {
         recoveredColors = true;
     }
     savedAppearance = result.data.appearance ?? {};
-    draftColors = { ...(cached?.pending ? cached.colors : savedColors) };
-    draftAppearance = { ...(cached?.pending ? cached.appearance : savedAppearance) };
+    draftColors = { ...savedColors };
+    draftAppearance = { ...savedAppearance };
     applyColors(draftColors);
     applyAppearance(draftAppearance);
     refreshSettingsFields();
@@ -298,59 +359,57 @@ async function loadUserColors(userId) {
             keepalive: true,
         })).data,
         onSaving: (isLatest) => {
-            if (isLatest) colorsMessage.textContent = 'アカウントに保存しています。';
+            if (isLatest) colorsMessage.textContent = cancellingSettings
+                ? '変更を取り消しています。' : 'アカウントに保存しています。';
         },
         onSaved: (data, isLatest, successMessage) => {
             savedColors = data.colors;
             savedAppearance = data.appearance ?? {};
+            cacheSettings({ colors: savedColors, appearance: savedAppearance });
+            // 移動後に届いた、保存ボタンで確定した設定は画面にも反映する。
+            if (settingsPreviewDiscarded && !cancellingSettings) discardSettingsPreview();
             if (isLatest) {
-                cacheSettings({ colors: savedColors, appearance: savedAppearance }, false);
-                colorsMessage.textContent = successMessage;
-                colorResetMessage.textContent = successMessage === resetColorsSuccessMessage ? '初期配色に戻しました。' : '';
+                // 保存ボタンを押した後に追加で編集された内容は、未保存のまま扱う。
+                const unsaved = hasUnsavedSettings() || !colorsForm.checkValidity();
+                colorsMessage.textContent = unsaved
+                    ? '未保存の変更があります。「保存」を押してください。'
+                    : successMessage;
+                if (!unsaved) colorResetMessage.textContent = '';
             }
         },
         onError: (error, isLatest) => {
-            if (isLatest) colorsMessage.textContent = `${error.message}「今すぐ保存」で再試行できます。`;
+            if (settingsPreviewDiscarded && !cancellingSettings) discardSettingsPreview();
+            if (isLatest) colorsMessage.textContent = `${error.message}「保存」で再試行できます。`;
             if (isLatest && colorResetMessage.textContent) {
-                colorResetMessage.textContent = '初期配色を表示しています。保存に失敗したため、もう一度ボタンを押して保存してください。';
+                colorResetMessage.textContent = '初期配色を表示しています。保存に失敗しました。「保存」で再試行してください。';
             }
         },
     });
-    if (cached?.pending) {
-        scheduleSettingsSave(true);
-    } else {
-        cacheSettings({ colors: savedColors, appearance: savedAppearance }, false);
-        colorsMessage.textContent = recoveredColors
-            ? '保存済みの配色を安全に表示できないため、初期配色で表示しています。配色ページの「カラーを初期設定に戻す」で保存できます。'
-            : '保存済みの設定を読み込みました。';
-    }
+    cacheSettings({ colors: savedColors, appearance: savedAppearance });
+    colorsMessage.textContent = recoveredColors
+        ? '保存済みの配色を安全に表示できないため、初期配色で表示しています。「保存」を押すと確定します。'
+        : '保存済みの設定を読み込みました。';
 }
 
-function scheduleSettingsSave(immediate = false, successMessage = 'アカウントに自動保存しました。') {
-    if (!settingsReady) return;
+function saveSettings() {
+    if (!settingsReady || cancellingSettings) return;
     if (!colorsForm.checkValidity()) {
         colorsMessage.textContent = '未保存の入力があります。カラーコードや枠の太さを確認してください。';
         return;
     }
-    return queueSettingsSave(immediate, successMessage);
-}
-
-// draftには検証済みの値だけが入る。配色の復旧は別項目の不正な入力があっても保存できる。
-function queueSettingsSave(immediate, successMessage) {
-    if (!settingsReady) return;
     const settings = { colors: { ...draftColors }, appearance: { ...draftAppearance } };
-    cacheSettings(settings, true);
-    colorsMessage.textContent = '自動保存を待っています。';
-    colorResetMessage.textContent = successMessage === resetColorsSuccessMessage ? '初期配色を保存しています。' : '';
-    return settingsSaveQueue.schedule(settings, successMessage, immediate);
+    return settingsSaveQueue.schedule(settings, '表示設定を保存しました。');
 }
 
 function showSettingsCategory(category) {
+    if (currentSettingsCategory !== null && currentSettingsCategory !== category) discardSettingsPreview();
+    currentSettingsCategory = category;
     const descriptions = {
-        colors: ['配色', '背景・ボタン・文字などの色を変更できます。'],
-        effects: ['枠・効果', '枠の太さ、背景ブラー、影を設定できます。変更は自動保存されます。'],
-        fonts: ['フォント', 'フォントを選ぶとサイト全体に反映されます'],
-        sharing: ['カラーの共有', '配列を文字列でインポート・エクスポートし、共有できます。'],
+        colors: ['配色', '背景・ボタン・文字などの色を変更できます。変更後は「保存」を押してください。'],
+        effects: ['枠・効果', '枠の太さ、背景ブラー、影を設定できます。変更後は「保存」を押してください。'],
+        fonts: ['フォント', 'フォントを選ぶとサイト全体に反映されます。変更後は「保存」を押してください。'],
+        calendar: ['カレンダー', '休日として色を変える曜日を選べます。変更後は「保存」を押してください。'],
+        sharing: ['カラーの共有', '配色を文字列でインポート・エクスポートし、共有できます。'],
     };
     const [title, description] = descriptions[category];
     document.querySelector('#settings-category-title').textContent = title;
@@ -359,7 +418,7 @@ function showSettingsCategory(category) {
     for (const panel of document.querySelectorAll('[data-settings-category]')) {
         panel.classList.toggle('hidden', panel.dataset.settingsCategory !== category);
     }
-    document.querySelector('#settings-preview').classList.toggle('hidden', category === 'sharing');
+    document.querySelector('#settings-preview').classList.toggle('hidden', ['sharing', 'calendar'].includes(category));
 }
 
 function refreshPaletteExport() {
@@ -427,35 +486,59 @@ colorsForm.addEventListener('submit', (event) => {
         invalid.reportValidity();
         return;
     }
-    scheduleSettingsSave(true, '表示設定を保存しました。');
+    return saveSettings();
 });
 
-document.querySelector('#cancel-colors').addEventListener('click', () => {
-    if (!undoSettings) {
-        refreshSettingsFields();
-        colorsMessage.textContent = '取り消す変更はありません。';
-        return;
-    }
-    draftColors = { ...undoSettings.colors };
-    draftAppearance = { ...undoSettings.appearance };
-    undoSettings = null;
+async function cancelSettings() {
+    if (!settingsReady || cancellingSettings) return;
+    const requestId = colorsRequestId;
+    const queue = settingsSaveQueue;
+    const restore = { colors: { ...savedColors }, appearance: { ...savedAppearance } };
+    const saving = Boolean(queue.running);
+    settingsPreviewDiscarded = false;
+    cancellingSettings = true;
+    setColorControlsDisabled(true);
+    queue.clearPending();
+    draftColors = { ...restore.colors };
+    draftAppearance = { ...restore.appearance };
     applyColors(draftColors);
     applyAppearance(draftAppearance);
     refreshSettingsFields();
-    scheduleSettingsSave(true, '変更前の設定に戻して保存しました。');
-});
+    colorResetMessage.textContent = '';
+    colorsMessage.textContent = saving ? '変更を取り消しています。' : '変更を取り消しました。';
+    try {
+        if (saving) {
+            await queue.flush();
+            if (requestId !== colorsRequestId) return;
+            // 送信済みの保存は中断できないため、その完了後に取り消し先を復元する。
+            if (hasUnsavedSettings()) await queue.schedule(restore, '変更を取り消しました。');
+            if (requestId !== colorsRequestId) return;
+            colorsMessage.textContent = hasUnsavedSettings()
+                ? '取り消した設定を保存できませんでした。「保存」で再試行してください。'
+                : '変更を取り消しました。';
+        }
+    } finally {
+        if (requestId === colorsRequestId) {
+            cancellingSettings = false;
+            setColorControlsDisabled(!settingsReady);
+        }
+    }
+}
+
+document.querySelector('#cancel-colors').addEventListener('click', cancelSettings);
 
 function applyColorTemplate(templateId, isReset = false) {
     if (!settingsReady) return;
     const template = colorTemplates.templates.find(item => item.id === templateId);
     if (!template) return;
-    rememberSettingsBeforeEditing();
+    settingsPreviewDiscarded = false;
     draftColors = template.id === colorTemplates.default_id ? {}
         : paletteFormat.normalizeColors(template.colors, defaultColors, true);
     applyColors(draftColors);
     refreshColorFields();
     refreshPaletteExport();
-    queueSettingsSave(true, isReset ? resetColorsSuccessMessage : `${template.name}の配色を保存しました。`);
+    showSettingsPreviewMessage();
+    if (isReset) colorResetMessage.textContent = '初期配色をプレビューしています。「保存」を押すと確定します。';
 }
 
 resetColorsButton.addEventListener('click', () => applyColorTemplate(colorTemplates.default_id, true));
@@ -486,13 +569,13 @@ document.querySelector('#copy-palette').addEventListener('click', async () => {
 document.querySelector('#import-palette').addEventListener('click', () => {
     try {
         const imported = paletteFormat.import(paletteImport.value, defaultColors);
-        rememberSettingsBeforeEditing();
+        settingsPreviewDiscarded = false;
         draftColors = imported;
         applyColors(draftColors);
         refreshColorFields();
         refreshPaletteExport();
-        paletteMessage.textContent = '配色を読み込みました。';
-        scheduleSettingsSave(true, 'インポートした配色をアカウントに保存しました。');
+        paletteMessage.textContent = '配色を読み込みました。「保存」を押すと確定します。';
+        showSettingsPreviewMessage();
     } catch (error) {
         paletteMessage.textContent = error.message;
     }
@@ -501,5 +584,4 @@ document.querySelector('#import-palette').addEventListener('click', () => {
 for (const [key, control] of Object.entries(appearanceControls)) {
     control.addEventListener(control.type === 'number' ? 'input' : 'change', () => previewAppearance(key));
 }
-window.addEventListener('pagehide', () => settingsSaveQueue?.flush());
 buildColorFields();

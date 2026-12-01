@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "test:task-schedule": "node tests/task-schedule.test.cjs",
+    "test:calendar": "node tests/calendar.test.cjs",
     "test:task-completion": "node tests/task-completion.test.cjs",
     "test:notifications": "node tests/notifications.test.cjs",
     "test:task-drag": "node tests/task-drag.test.cjs",
