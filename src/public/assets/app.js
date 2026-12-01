@@ -1,6 +1,8 @@
 const taskForm = document.querySelector('#task-form');
 const taskList = document.querySelector('#task-list');
 const message = document.querySelector('#message');
+const notificationToast = document.querySelector('#notification-toast');
+const dismissMessageButton = document.querySelector('#dismiss-message');
 const taskCount = document.querySelector('#task-count');
 const taskDialog = document.querySelector('#task-dialog');
 const openTaskFormButton = document.querySelector('#open-task-form');
@@ -85,6 +87,7 @@ function showAuthMessage(text) {
 }
 
 function showAuthView() {
+    showMessage('');
     for (const pending of pendingTaskCompletions.values()) clearTimeout(pending.timer);
     pendingTaskCompletions.clear();
     closeTaskCompletionDialog();
@@ -120,6 +123,7 @@ function showPage(page) {
     currentPage = page;
     pageRequestId++;
     const isTodoPage = page === 'todo';
+    appShell.dataset.section = isTodoPage ? 'todo' : 'my';
     todoPage.classList.toggle('hidden', !isTodoPage);
     myPage.classList.toggle('hidden', page !== 'my');
     archivePage.classList.toggle('hidden', page !== 'archive');
@@ -179,8 +183,11 @@ function selectAuthForm(type) {
 
 function showMessage(text, isError = false) {
     message.textContent = text;
-    message.className = `mb-4 min-h-6 text-sm text-ink ${isError ? 'font-semibold' : ''}`;
+    message.classList.toggle('font-semibold', isError);
+    notificationToast.hidden = text === '';
 }
+
+dismissMessageButton.addEventListener('click', () => showMessage(''));
 
 async function requestJson(url, options = {}) {
     const response = await fetch(url, options);
@@ -534,7 +541,6 @@ function createTaskElement(task, total) {
     chevron.innerHTML = '<svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     summary.dataset.dragEnabled = String(total >= 2 && !isReordering && pendingTaskCompletions.size === 0);
-    summary.setAttribute('aria-describedby', 'task-order-help');
     summary.addEventListener('keydown', (event) => {
         if (event.target === summary) moveTaskWithKeyboard(event, item);
     });
@@ -706,7 +712,6 @@ async function saveTaskOrder(originalOrder, movedId) {
             body: JSON.stringify({ task_ids: taskOrder() }),
         });
         await getTasks();
-        showMessage('並び順を保存しました。');
     } catch (error) {
         restoreTaskOrder(originalOrder);
         // 他の画面で追加・完了された場合も、DBの最新状態に戻す。
@@ -873,14 +878,14 @@ function cancelTaskDragWithEscape(event) {
 
 function createCompletedTaskElement(task) {
     const item = document.createElement('li');
-    item.className = 'task-card task-archive-card border border-line bg-card shadow-sm';
+    item.className = 'task-card task-archive-card archive-task-row';
     applyTaskColor(item, task.background_color);
 
     const heading = document.createElement('div');
-    heading.className = 'flex items-start gap-3';
+    heading.className = 'flex items-start gap-7';
 
     const checkIcon = document.createElement('span');
-    checkIcon.className = 'task-status-icon grid size-7 shrink-0 place-items-center bg-main text-primary-ink';
+    checkIcon.className = 'task-status-icon mypage-row-icon grid place-items-center';
     checkIcon.innerHTML = '<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     const textArea = document.createElement('div');
@@ -937,7 +942,7 @@ function renderCompletedTasks() {
 
     if (filteredTasks.length === 0) {
         const emptyItem = document.createElement('p');
-        emptyItem.className = 'rounded-2xl border border-dashed border-line bg-card p-8 text-center text-ink';
+        emptyItem.className = 'mypage-empty';
         emptyItem.textContent = completedTasks.length === 0
             ? '完了したTODOはまだありません。'
             : '検索条件に一致するTODOはありません。';
@@ -957,11 +962,11 @@ function renderCompletedTasks() {
     for (const date of [...groups.keys()].sort().reverse()) {
         const section = document.createElement('section');
         const heading = document.createElement('h3');
-        heading.className = 'mb-3 text-sm font-bold text-ink';
+        heading.className = 'mypage-group-heading';
         const dateLabel = date ? new Date(`${date}T00:00:00`).toLocaleDateString('ja-JP', { dateStyle: 'long' }) : '日付不明';
         heading.textContent = `${dateLabel}（${groups.get(date).length}件）`;
         const list = document.createElement('ul');
-        list.className = 'space-y-3';
+        list.className = 'archive-task-list';
         list.append(...groups.get(date).map(createCompletedTaskElement));
         section.append(heading, list);
         completedTaskList.append(section);
@@ -980,7 +985,6 @@ async function restoreTask(id, button) {
         completedTasks = completedTasks.filter((task) => task.id !== id);
         renderCompletedTasks();
         await getTasks();
-        showMessage('TODOの末尾に戻しました。進捗は0%です。');
     } catch (error) {
         showMessage(error.message, true);
     } finally {
@@ -1008,7 +1012,6 @@ async function updateTask(id, progress) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, progress }),
         });
-        showMessage('進捗率を更新しました。');
         await getTasks();
     } catch (error) {
         showMessage(error.message, true);
@@ -1078,7 +1081,6 @@ function completeTask(id) {
     pendingTaskCompletions.set(id, pending);
     pending.timer = setTimeout(() => saveTaskCompletion(id, pending), taskCompletionDelay);
     refreshTaskCompletionState(id);
-    showMessage('2.5秒以内にチェックを外すと、完了を取り消せます。');
 }
 
 function cancelTaskCompletion(id) {
@@ -1087,7 +1089,6 @@ function cancelTaskCompletion(id) {
     clearTimeout(pending.timer);
     pendingTaskCompletions.delete(id);
     refreshTaskCompletionState(id);
-    showMessage('完了を取り消しました。');
 }
 
 async function saveTaskCompletion(id, pending) {
@@ -1150,7 +1151,6 @@ async function finishTaskCompletion(id, pending) {
     taskCount.textContent = `${remaining}件`;
     if (remaining === 0 || pending.nextTask) renderTasks();
     else updateTaskDragAreas();
-    if (currentPage === 'todo') showMessage(pending.nextTask ? 'TODOを完了し、次回分を作成しました。' : 'TODOを完了しました。');
     if (currentPage === 'archive') {
         try {
             await getCompletedTasks(pageRequestId);
@@ -1218,7 +1218,6 @@ async function deleteTask(id) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id }),
         });
-        showMessage('TODOを削除しました。');
         await getTasks();
     } catch (error) {
         showMessage(error.message, true);
@@ -1240,7 +1239,6 @@ taskForm.addEventListener('submit', async (event) => {
         taskRecurrence.fillForm(taskForm);
         updateTaskFormState(taskForm);
         taskDialog.close();
-        showMessage('TODOを追加しました。');
         await getTasks();
     } catch (error) {
         taskForm.querySelector('[data-task-form-message]').textContent = error.message;
@@ -1263,7 +1261,6 @@ editTaskForm.addEventListener('submit', async (event) => {
     try {
         await editTask(Number(editTaskForm.elements.namedItem('id').value), taskFormPayload(editTaskForm));
         editTaskDialog.close();
-        showMessage('TODOを編集しました。');
         await getTasks();
     } catch (error) {
         editTaskForm.querySelector('[data-task-form-message]').textContent = error.message;
@@ -1345,13 +1342,9 @@ async function openArchivePage() {
     const requestId = pageRequestId;
     completedTaskList.replaceChildren();
     completedTaskCount.textContent = '';
-    showMessage('アーカイブを読み込んでいます。');
 
     try {
         await getCompletedTasks(requestId);
-        if (requestId === pageRequestId) {
-            showMessage('');
-        }
     } catch (error) {
         if (requestId === pageRequestId) {
             showMessage(error.message, true);

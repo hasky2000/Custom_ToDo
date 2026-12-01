@@ -168,18 +168,15 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
         </div>
 
         <main class="px-5 pb-36 pt-6">
-            <p id="message" class="mb-4 min-h-6 text-sm" role="status"></p>
-
             <section id="todo-page" aria-labelledby="page-title">
-                <div class="mb-4 flex items-start justify-between gap-3">
-                    <p id="task-order-help" class="min-w-0 flex-1 text-sm text-ink">締切日ごとに表示します。<br>見出しをドラッグして同じ日付の中で並べ替えできます。<br>見出しにフォーカスして↑↓キーでも移動できます。</p>
+                <div class="mb-4 flex items-start justify-end gap-3">
                     <span id="task-count" class="shrink-0 text-sm text-ink"></span>
                 </div>
                 <div id="task-list" class="space-y-6"></div>
             </section>
 
-            <section id="archive-page" class="hidden space-y-6" aria-labelledby="completed-list-heading">
-                <div class="space-y-4 rounded-2xl border border-line bg-card p-5 shadow-sm">
+            <section id="archive-page" class="hidden" aria-labelledby="completed-list-heading">
+                <div class="mypage-panel space-y-4">
                     <div>
                         <label for="archive-search" class="block text-sm font-semibold">タスクを検索</label>
                         <input id="archive-search" type="search" placeholder="タイトル・内容で検索"
@@ -192,40 +189,92 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                     <button id="clear-archive-filters" type="button" class="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-secondary-ink">検索条件をクリア</button>
                 </div>
                 <div aria-live="polite">
-                    <div class="mb-4 flex items-end justify-between">
-                        <h2 id="completed-list-heading" class="text-lg font-bold">アーカイブ</h2>
+                    <div class="mypage-section-toolbar">
+                        <h2 id="completed-list-heading" class="text-sm font-semibold">完了したTODO</h2>
                         <span id="completed-task-count" class="text-sm text-ink"></span>
                     </div>
-                    <div id="completed-task-list" class="space-y-6"></div>
+                    <div id="completed-task-list"></div>
                 </div>
             </section>
 
-            <section id="my-page" class="hidden space-y-6" aria-label="マイページ">
-                <a id="open-archive-page" href="#archive" class="block rounded-2xl border border-line bg-card p-5 font-semibold shadow-sm">アーカイブを見る →</a>
-                <a href="#settings" class="block rounded-2xl border border-line bg-card p-5 font-semibold shadow-sm">設定を開く →</a>
-                <a href="#account" class="block rounded-2xl border border-line bg-card p-5 font-semibold shadow-sm">アカウント →</a>
+            <section id="my-page" class="hidden" aria-label="マイページ">
+                <nav class="mypage-list" aria-label="マイページメニュー">
+                    <div class="mypage-group">
+                        <a id="open-archive-page" href="#archive" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 8h16v12H4zM3 4h18v4H3zM9 12h6"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">アーカイブ</span><span class="mypage-row-description">完了したTODOを確認</span></span>
+                        </a>
+                    </div>
+                    <div class="mypage-group" role="group" aria-labelledby="mypage-preferences-heading">
+                        <h2 id="mypage-preferences-heading" class="mypage-group-heading">環境設定</h2>
+                        <a href="#settings" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m9 3-.5 2-2 .9-1.9-.6-2 3.4L4 10.2v2.3L2.6 14l2 3.4 1.9-.6 2 .9L9 20h4l.5-2.3 2-.9 1.9.6 2-3.4-1.4-1.5v-2.3l1.4-1.5-2-3.4-1.9.6-2-.9L13 3Z"/><circle cx="11" cy="11.5" r="3"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">設定</span><span class="mypage-row-description">配色・枠・効果・フォント</span></span>
+                        </a>
+                        <a href="#account" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.7 18.4a6.5 6.5 0 0 1 12.6 0"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">アカウント</span><span class="mypage-row-description">ログイン情報・パスワード</span></span>
+                        </a>
+                    </div>
+                </nav>
             </section>
 
-            <section id="settings-page" class="hidden space-y-6" aria-label="設定">
-                <div>
-                    <h2 class="text-lg font-bold">設定のカテゴリ</h2>
-                    <p class="mt-2 text-sm leading-6">設定は自動保存されます</p>
-                </div>
-                <div class="grid gap-4">
-                    <a href="#settings/colors" class="rounded-2xl border border-line bg-card p-5 shadow-sm"><span class="block font-bold">配色 →</span><span class="mt-2 block text-sm">背景・ボタン・文字などの色</span></a>
-                    <a href="#settings/effects" class="rounded-2xl border border-line bg-card p-5 shadow-sm"><span class="block font-bold">枠・効果 →</span><span class="mt-2 block text-sm">枠の太さ・背景ブラー・影</span></a>
-                    <a href="#settings/fonts" class="rounded-2xl border border-line bg-card p-5 shadow-sm"><span class="block font-bold">フォント →</span><span class="mt-2 block text-sm">文字の書体</span></a>
-                    <a href="#settings/sharing" class="rounded-2xl border border-line bg-card p-5 shadow-sm"><span class="block font-bold">カラーの共有 →</span><span class="mt-2 block text-sm">配色文字列のエクスポート・インポート</span></a>
-                </div>
+            <section id="settings-page" class="hidden" aria-label="設定">
+                <nav class="mypage-list" aria-label="設定メニュー">
+                    <div class="mypage-group">
+                        <a href="#account" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.7 18.4a6.5 6.5 0 0 1 12.6 0"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">アカウント</span></span>
+                        </a>
+                    </div>
+                    <div class="mypage-group" role="group" aria-labelledby="settings-customize-heading">
+                        <h2 id="settings-customize-heading" class="mypage-group-heading">カスタマイズ</h2>
+                        <a href="#settings/colors" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3a9 9 0 0 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 1.4 1.4 0 0 1 1-2.4H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="10" r=".7"/><circle cx="11" cy="6.8" r=".7"/><circle cx="15.4" cy="7.6" r=".7"/><circle cx="17.4" cy="11.2" r=".7"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">配色</span><span class="mypage-row-description">背景・ボタン・文字などの色</span></span>
+                        </a>
+                        <a href="#settings/effects" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11M12 13h5M12 16h3"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">枠・効果</span><span class="mypage-row-description">枠の太さ・背景ブラー・影</span></span>
+                        </a>
+                        <a href="#settings/fonts" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M3 5h12M9 5v15M6 20h6M14 11h7M17.5 11v9M15.5 20h4M3 5v3M15 5v3"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">フォント</span><span class="mypage-row-description">文字の書体</span></span>
+                        </a>
+                    </div>
+                    <div class="mypage-group" role="group" aria-labelledby="settings-sharing-heading">
+                        <h2 id="settings-sharing-heading" class="mypage-group-heading">共有</h2>
+                        <a href="#settings/sharing" class="mypage-row">
+                            <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/>
+                            </svg>
+                            <span class="mypage-row-text"><span class="mypage-row-title">カラーの共有</span><span class="mypage-row-description">配色文字列のエクスポート・インポート</span></span>
+                        </a>
+                    </div>
+                </nav>
             </section>
 
-            <section id="settings-detail-page" class="hidden space-y-6" aria-label="カテゴリ別の設定">
-                <div>
-                    <h2 id="settings-category-title" class="text-lg font-bold"></h2>
-                    <p id="settings-category-description" class="mt-2 text-sm leading-6"></p>
+            <section id="settings-detail-page" class="hidden" aria-label="カテゴリ別の設定">
+                <div class="mypage-intro">
+                    <h2 id="settings-category-title" class="sr-only"></h2>
+                    <p id="settings-category-description" class="text-sm leading-6"></p>
                 </div>
-                <div id="settings-preview" class="overflow-hidden rounded-2xl border border-line bg-card shadow-sm" aria-label="表示のプレビュー">
-                    <div class="bg-header px-5 py-3 font-semibold">プレビュー</div>
+                <div id="settings-preview" class="mypage-preview" aria-label="表示のプレビュー">
+                    <div class="mypage-group-heading">プレビュー</div>
                     <div class="space-y-3 p-5">
                         <label for="appearance-preview-input" class="block text-sm font-semibold">入力欄のプレビュー</label>
                         <input id="appearance-preview-input" type="text" value="Custom ToDo — TODOリスト" readonly
@@ -236,29 +285,29 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                         </div>
                     </div>
                 </div>
-                <form id="colors-form" class="space-y-6" novalidate>
-                    <fieldset data-settings-category="effects" class="space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm">
-                        <legend class="px-2 text-sm font-bold">枠・効果</legend>
-                        <div class="grid gap-4 sm:grid-cols-3">
-                            <div>
-                                <label for="input-border-width" class="mb-2 block text-sm font-semibold">入力欄の枠の太さ</label>
-                                <div class="flex items-center gap-2">
+                <form id="colors-form" novalidate>
+                    <fieldset data-settings-category="effects" class="mypage-fieldset space-y-5">
+                        <legend class="mypage-fieldset-title">枠・効果</legend>
+                        <div class="mypage-control-list">
+                            <div class="mypage-control-row">
+                                <label for="input-border-width" class="text-sm font-medium">入力欄の枠の太さ</label>
+                                <div class="mypage-number-control">
                                     <input id="input-border-width" type="number" min="0" max="6" step="1" required
                                         class="min-w-0 w-full rounded-lg border border-line bg-field px-3 py-2">
                                     <span class="text-sm">px</span>
                                 </div>
                             </div>
-                            <div>
-                                <label for="card-border-width" class="mb-2 block text-sm font-semibold">カードの枠の太さ</label>
-                                <div class="flex items-center gap-2">
+                            <div class="mypage-control-row">
+                                <label for="card-border-width" class="text-sm font-medium">カードの枠の太さ</label>
+                                <div class="mypage-number-control">
                                     <input id="card-border-width" type="number" min="0" max="6" step="1" required
                                         class="min-w-0 w-full rounded-lg border border-line bg-field px-3 py-2">
                                     <span class="text-sm">px</span>
                                 </div>
                             </div>
-                            <div>
-                                <label for="button-border-width" class="mb-2 block text-sm font-semibold">ボタンの枠の太さ</label>
-                                <div class="flex items-center gap-2">
+                            <div class="mypage-control-row">
+                                <label for="button-border-width" class="text-sm font-medium">ボタンの枠の太さ</label>
+                                <div class="mypage-number-control">
                                     <input id="button-border-width" type="number" min="0" max="6" step="1" required
                                         class="min-w-0 w-full rounded-lg border border-line bg-field px-3 py-2">
                                     <span class="text-sm">px</span>
@@ -267,20 +316,17 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                         </div>
                         <p class="text-xs">0〜6pxで指定できます。0pxでは枠を表示しません。</p>
 
-                        <div>
-                            <label class="flex items-center gap-3 text-sm font-semibold">
-                                <input id="appearance-blur" type="checkbox" class="size-5 shrink-0 accent-progress">
-                                背景のブラーを有効にする
-                            </label>
-                            <p class="mt-2 text-xs leading-5">ヘッダー・フッター・ダイアログの背面に適用します。</p>
-                        </div>
-                        <label class="flex items-center gap-3 text-sm font-semibold">
+                        <label class="mypage-toggle-row">
+                            <span class="mypage-row-text"><span class="block text-sm font-medium">背景のブラーを有効にする</span><span class="mypage-row-description">ヘッダー・フッター・ダイアログの背面に適用します。</span></span>
+                            <input id="appearance-blur" type="checkbox" class="size-5 shrink-0 accent-progress">
+                        </label>
+                        <label class="mypage-toggle-row">
+                            <span class="text-sm font-medium">影を表示する</span>
                             <input id="appearance-shadow" type="checkbox" class="size-5 shrink-0 accent-progress">
-                            影を表示する
                         </label>
                     </fieldset>
-                    <fieldset data-settings-category="fonts" class="rounded-2xl border border-line bg-card p-5 shadow-sm">
-                        <legend class="px-2 text-sm font-bold">フォント</legend>
+                    <fieldset data-settings-category="fonts" class="mypage-fieldset">
+                        <legend class="sr-only">フォント</legend>
                         <div>
                             <label for="appearance-font" class="mb-2 block text-sm font-semibold">フォント</label>
                             <select id="appearance-font" class="w-full rounded-lg border border-line bg-field px-3 py-2">
@@ -292,42 +338,44 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                             </select>
                         </div>
                     </fieldset>
-                    <section data-settings-category="colors" class="space-y-3" aria-label="配色テンプレート">
-                        <h3 class="font-bold">配色テンプレート</h3>
+                    <section data-settings-category="colors" class="mypage-group" aria-label="配色テンプレート">
+                        <h3 class="mypage-group-heading">配色テンプレート</h3>
                         <div class="color-template-grid">
                             <?php foreach ($colorTemplates['templates'] as $template): ?>
                             <button type="button" class="color-template-button" data-color-template="<?= $template['id'] ?>" aria-pressed="false"
                                 aria-label="<?= htmlspecialchars($template['name'], ENT_QUOTES, 'UTF-8') ?>の配色を適用"
                                 style="--template-text: <?= $template['colors']['text'] ?>; --template-primary: <?= $template['colors']['primary'] ?>; --template-secondary: <?= $template['colors']['secondary'] ?>;">
-                                <span class="color-template-name"><?= htmlspecialchars($template['name'], ENT_QUOTES, 'UTF-8') ?></span>
-                                <?php if ($template['id'] === $colorTemplates['default_id']): ?>
-                                <span class="color-template-note">初期配色</span>
-                                <?php endif; ?>
+                                <span class="mypage-row-text">
+                                    <span class="color-template-name"><?= htmlspecialchars($template['name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php if ($template['id'] === $colorTemplates['default_id']): ?>
+                                    <span class="color-template-note">初期配色</span>
+                                    <?php endif; ?>
+                                    <span data-template-status class="color-template-note"></span>
+                                </span>
                                 <span class="color-template-swatches" aria-hidden="true"><span></span><span></span><span></span></span>
-                                <span data-template-status class="color-template-note"></span>
                             </button>
                             <?php endforeach; ?>
                         </div>
                     </section>
-                    <div id="color-fields" data-settings-category="colors" class="space-y-6"></div>
-                    <section data-settings-category="sharing" class="space-y-6" aria-label="カラーの共有">
-                        <div class="space-y-3 rounded-2xl border border-line bg-card p-5 shadow-sm">
-                            <h3 class="font-bold">エクスポート</h3>
+                    <div id="color-fields" data-settings-category="colors"></div>
+                    <section data-settings-category="sharing" aria-label="カラーの共有">
+                        <div class="mypage-panel space-y-3">
+                            <h3 class="mypage-fieldset-title">エクスポート</h3>
                             <p class="text-sm leading-6">現在の配色を文字列としてコピーして共有できます。</p>
                             <label for="palette-export" class="block text-sm font-semibold">共有する配色文字列</label>
                             <textarea id="palette-export" rows="6" readonly class="w-full rounded-lg border border-line bg-field px-3 py-2 font-mono text-xs"></textarea>
                             <button id="copy-palette" type="button" class="rounded-lg bg-main px-4 py-2 text-sm font-semibold text-primary-ink">文字列をコピー</button>
                         </div>
-                        <div class="space-y-3 rounded-2xl border border-line bg-card p-5 shadow-sm">
-                            <h3 class="font-bold">インポート</h3>
+                        <div class="mypage-panel space-y-3">
+                            <h3 class="mypage-fieldset-title">インポート</h3>
                             <label for="palette-import" class="block text-sm font-semibold">共有された配色文字列</label>
                             <textarea id="palette-import" rows="6" placeholder="コピーした文字列をすべて貼り付けてください" class="w-full rounded-lg border border-line bg-field px-3 py-2 font-mono text-xs"></textarea>
                             <p class="text-sm leading-6">読み込んだ配色はアカウントに保存されます。</p>
                             <button id="import-palette" type="button" class="rounded-lg bg-main px-4 py-2 text-sm font-semibold text-primary-ink">配色をインポート</button>
                         </div>
-                        <p id="palette-message" class="min-h-6 text-sm font-semibold" role="status"></p>
+                        <p id="palette-message" class="mypage-feedback" role="status"></p>
                     </section>
-                    <p id="colors-message" class="min-h-6 text-sm font-semibold" role="status"></p>
+                    <p id="colors-message" class="mypage-feedback" role="status"></p>
                     <div class="settings-actions">
                         <button type="submit" class="rounded-lg bg-main px-4 py-3 text-sm font-semibold text-primary-ink disabled:opacity-50">今すぐ保存</button>
                         <div class="color-reset-actions">
@@ -339,17 +387,34 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                 </form>
             </section>
 
-            <section id="account-page" class="hidden space-y-6" aria-label="アカウント">
-                <div class="rounded-2xl border border-line bg-card p-5 shadow-sm" aria-label="アカウント情報">
-                    <p class="text-xs font-semibold">ログイン中のアカウント</p>
-                    <p id="account-email" class="mt-2 break-all font-semibold"></p>
-                    <button id="logout-button" type="button" class="mt-5 w-full rounded-xl border border-line px-4 py-3 text-sm font-semibold hover:bg-accent">ログアウト</button>
-                    <a href="#account/password" class="mt-3 block w-full rounded-xl border border-line px-4 py-3 text-center text-sm font-semibold hover:bg-accent">パスワード変更</a>
+            <section id="account-page" class="hidden" aria-label="アカウント">
+                <div class="mypage-group" aria-label="アカウント情報">
+                    <div class="mypage-row">
+                        <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M5.7 18.4a6.5 6.5 0 0 1 12.6 0"/>
+                        </svg>
+                        <span class="mypage-row-text"><span class="mypage-row-description">ログイン中のアカウント</span><span id="account-email" class="mypage-row-title break-all"></span></span>
+                    </div>
+                </div>
+                <div class="mypage-group" role="group" aria-labelledby="account-actions-heading">
+                    <h2 id="account-actions-heading" class="mypage-group-heading">アカウント管理</h2>
+                    <button id="logout-button" type="button" class="mypage-row">
+                        <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"/>
+                        </svg>
+                        <span class="mypage-row-text"><span class="mypage-row-title">ログアウト</span></span>
+                    </button>
+                    <a href="#account/password" class="mypage-row">
+                        <svg class="mypage-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="8" cy="8" r="5"/><path d="m11.5 11.5 9 9M16 16l3-3M18 18l3-3"/>
+                        </svg>
+                        <span class="mypage-row-text"><span class="mypage-row-title">パスワード変更</span></span>
+                    </a>
                 </div>
             </section>
 
-            <section id="password-change-page" class="hidden space-y-6" aria-label="パスワード変更">
-                <form id="password-change-form" class="space-y-5 rounded-2xl border border-line bg-card p-5 shadow-sm" novalidate>
+            <section id="password-change-page" class="hidden" aria-label="パスワード変更">
+                <form id="password-change-form" class="mypage-panel space-y-5" novalidate>
                     <div>
                         <label for="current-password" class="block text-sm font-semibold">現在のパスワード</label>
                         <div class="password-input mt-1">
@@ -400,7 +465,7 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                         </div>
                         <p id="new-password-confirmation-error" class="password-confirmation-error mt-2 text-sm font-semibold text-ink" role="status"></p>
                     </div>
-                    <p id="password-change-message" class="min-h-6 text-sm font-semibold" role="status"></p>
+                    <p id="password-change-message" class="text-sm font-semibold" role="status"></p>
                     <button type="submit" class="w-full rounded-xl bg-main px-4 py-3 text-sm font-semibold text-primary-ink disabled:opacity-50">パスワードを変更する</button>
                 </form>
             </section>
@@ -428,6 +493,15 @@ $recurrenceScriptVersion = filemtime(__DIR__ . '/assets/task-recurrence.js');
                 <span>マイページ</span>
             </button>
         </nav>
+
+        <div id="notification-toast" class="app-toast" hidden>
+            <p id="message" role="status" aria-atomic="true"></p>
+            <button id="dismiss-message" type="button" class="app-toast-close" aria-label="通知を閉じる">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
     </div>
 
     <dialog id="completion-dialog" aria-labelledby="completion-heading" aria-describedby="completion-description"

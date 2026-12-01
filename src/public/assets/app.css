@@ -143,11 +143,276 @@
 
 .header-back:hover { background: var(--theme-secondary); }
 
+.app-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: calc(100% - 2rem);
+    max-width: 30rem;
+    padding: 0.75rem 0.75rem 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--theme-text);
+    color: var(--theme-surface);
+    box-shadow: 0 8px 24px var(--color-shadow);
+    transform: translateX(-50%);
+    animation: toast-appear 180ms ease-out;
+}
+
+.app-toast[hidden] {
+    display: none;
+}
+
+/* TODO画面では、下部メニューと追加ボタンの上に通知を置く。 */
+#app-shell[data-section='todo'] .app-toast {
+    bottom: calc(11rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-toast p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.theme-app button.app-toast-close {
+    display: grid;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.app-toast-close:is(:hover, :focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.app-toast-close svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+@keyframes toast-appear {
+    from { opacity: 0; transform: translate(-50%, 0.5rem); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* マイページ内は、アイコン付きの行と区切り線で共通のレイアウトにする。 */
+#app-shell[data-section='my'] main {
+    padding-inline: 0;
+    padding-top: 0;
+}
+
+#app-shell[data-section='my'] .app-header {
+    min-height: 76px;
+    gap: 1.25rem;
+}
+
+#app-shell[data-section='my'] #page-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+#app-shell[data-section='my'] #current-user-email {
+    display: none;
+}
+
+.mypage-group {
+    padding-block: 0.5rem 0.75rem;
+}
+
+.mypage-group + .mypage-group {
+    border-top: 1px solid var(--theme-border);
+}
+
+.mypage-group-heading {
+    margin: 0;
+    padding: 0.75rem 1.25rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.mypage-row {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    min-height: 76px;
+    padding: 1rem 1.25rem;
+    color: var(--theme-text);
+    text-decoration: none;
+}
+
+.mypage-row:is(a, button):hover {
+    background: var(--theme-secondary);
+}
+
+.mypage-row:focus-visible {
+    outline-offset: -3px;
+}
+
+.mypage-row-icon {
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.mypage-row-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mypage-row-title {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.mypage-row-description {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    opacity: 0.75;
+}
+
+.theme-app button.mypage-row {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.theme-app button.mypage-row:hover {
+    background: var(--theme-secondary);
+}
+
+.mypage-intro,
+.mypage-panel {
+    padding: 1.25rem;
+}
+
+.mypage-panel,
+.mypage-preview {
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.mypage-preview {
+    padding-top: 0.5rem;
+}
+
+.mypage-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 1.25rem;
+    border: 0;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.mypage-fieldset-title {
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+legend.mypage-fieldset-title {
+    width: 100%;
+    padding-top: 1.25rem;
+}
+
+.mypage-control-row,
+.mypage-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    min-height: 64px;
+    padding-block: 0.75rem;
+}
+
+.mypage-control-row + .mypage-control-row,
+.mypage-toggle-row + .mypage-toggle-row {
+    border-top: 1px solid var(--theme-border);
+}
+
+.mypage-number-control {
+    display: flex;
+    flex: 0 0 6rem;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.mypage-feedback {
+    margin: 0;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.mypage-feedback:empty {
+    display: none;
+}
+
+#password-change-message:empty {
+    display: none;
+}
+
+.mypage-section-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.archive-task-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#archive-page .archive-task-row {
+    border-radius: 0;
+    border-bottom: 1px solid var(--theme-border);
+}
+
+#archive-page .archive-task-row > button {
+    margin-left: 3.25rem;
+}
+
+.mypage-empty {
+    margin: 0;
+    padding: 2.5rem 1.25rem;
+    font-size: 0.875rem;
+    text-align: center;
+}
+
 /* 取り消しと初期化は、狭い画面でも左右に並べる。 */
 .settings-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
+    padding: 1.25rem;
 }
 
 .color-reset-actions {
@@ -159,6 +424,10 @@
 
 .color-reset-actions #cancel-colors {
     flex-shrink: 0;
+}
+
+.color-reset-actions:has(#reset-colors.hidden) {
+    flex: 0 1 auto;
 }
 
 /* 復旧ボタンと結果は、テーマや枠・フォント変更に影響されない固定表示にする。 */
@@ -202,37 +471,51 @@
 
 .color-template-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .theme-app .color-template-button {
-    padding: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 76px;
+    width: 100%;
+    padding: 1rem 1.25rem;
     text-align: left;
     color: var(--theme-text);
-    background: var(--theme-card);
-    border: 2px solid currentColor;
-    border-radius: 0.25rem;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--theme-border);
+    border-radius: 0;
+    cursor: pointer;
 }
 
-.color-template-button[aria-pressed='true'] {
-    outline: 3px solid currentColor;
-    outline-offset: 2px;
+.theme-app .color-template-button:is(:hover, [aria-pressed='true']) {
+    background: var(--theme-secondary);
+}
+
+.color-template-button:focus-visible {
+    outline-offset: -3px;
 }
 
 .color-template-name {
     display: block;
-    font-weight: 700;
+    font-size: 1.0625rem;
+    font-weight: 500;
 }
 
 .color-template-note {
-    display: block;
-    min-height: 1.25rem;
+    display: inline;
     font-size: 0.75rem;
 }
 
+.color-template-note:empty { display: none; }
+.color-template-note + .color-template-note:not(:empty)::before { content: ' ・ '; }
+
 .color-template-swatches {
     display: flex;
+    flex-shrink: 0;
     gap: 0.4rem;
     margin: 0.5rem 0;
 }
@@ -262,7 +545,7 @@
     background-color: color-mix(in srgb, var(--theme-navigation) 85%, transparent);
 }
 
-[data-shadow-enabled='false'] .theme-app :is(.shadow-sm, .shadow-xl, .shadow-2xl, .task-add-button, .main-navigation, .task-drag-preview) {
+[data-shadow-enabled='false'] .theme-app :is(.shadow-sm, .shadow-xl, .shadow-2xl, .task-add-button, .main-navigation, .task-drag-preview, .app-toast) {
     box-shadow: none;
 }
 
@@ -397,6 +680,10 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .app-toast {
+        animation: none;
+    }
+
     .task-item {
         transition: none;
     }

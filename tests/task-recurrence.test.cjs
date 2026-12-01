@@ -93,7 +93,7 @@ test('チェック解除では次回分を作らず、完了確定後には次�
     assert.equal(screen.item(4).querySelector('details').style['--task-line-color'], '#FECACA');
     assert.equal(screen.item(4).querySelector('.task-repeat-label').textContent, '毎日 09:00');
     assert.equal(screen.element('#task-count').textContent, '3件');
-    assert.match(screen.element('#message').textContent, /次回分/);
+    assert.equal(screen.element('#message').textContent, '');
 });
 
 test('進捗100%の確認ポップアップから完了した場合も、次回分を瞬時に表示する', async () => {

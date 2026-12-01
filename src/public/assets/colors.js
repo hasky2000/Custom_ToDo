@@ -369,12 +369,12 @@ function refreshPaletteExport() {
 function buildColorFields() {
     for (const [heading, fields] of colorGroups) {
         const group = document.createElement('fieldset');
-        group.className = 'rounded-2xl border border-line bg-card p-5 shadow-sm';
+        group.className = 'mypage-fieldset';
         const legend = document.createElement('legend');
-        legend.className = 'px-2 text-sm font-bold';
+        legend.className = 'mypage-fieldset-title';
         legend.textContent = heading;
         const grid = document.createElement('div');
-        grid.className = 'grid grid-cols-1 gap-5 sm:grid-cols-2';
+        grid.className = 'grid grid-cols-1 gap-5';
         for (const [key, labelText] of fields) {
             const field = document.createElement('div');
             const label = document.createElement('label');

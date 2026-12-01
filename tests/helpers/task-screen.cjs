@@ -167,6 +167,17 @@ async function createScreen() {
                 data.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
                 return { ok: true, async json() { return { data: [] }; } };
             }
+            if (url === '/api/delete_task.php') {
+                const id = JSON.parse(options.body).id;
+                data.splice(data.findIndex(task => task.id === id), 1);
+                return { ok: true, async json() { return { data: { id } }; } };
+            }
+            if (url === '/api/update_task.php') {
+                const input = JSON.parse(options.body);
+                const task = data.find(task => task.id === input.id);
+                task.progress = input.progress;
+                return { ok: true, async json() { return { data: { ...task } }; } };
+            }
             if (url === '/api/set_task_color.php') {
                 if (holdColor) await new Promise(resolve => { releaseColor = resolve; });
                 if (colorError) return { ok: false, async json() { return { error: colorError }; } };
